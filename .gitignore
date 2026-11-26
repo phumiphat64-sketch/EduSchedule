@@ -21,3 +21,6 @@ src/generated/
 .DS_Store
 npm-debug.log*
 .vercel
+*.pem
+.pnp
+.pnp.*

@@ -1,5 +1,5 @@
 import { overlapOf } from "./time";
-import type { DayOfWeek, Section } from "./types";
+import type { DayOfWeek, Exam, ExamKind, MinuteRange, Section } from "./types";
 
 export type SectionRef = { courseId: string; sectionId: string };
 export type ClassOverlap = { dayOfWeek: DayOfWeek; startMinute: number; endMinute: number };
@@ -42,4 +42,77 @@ export function findClassConflicts(sections: Section[]): ClassConflict[] {
     }
   }
   return conflicts;
+}
+
+export type ExamRef = { courseId: string; examKind: ExamKind };
+/** OVERLAP: both times known and overlapping. TIME_UNKNOWN: same date, at least one time missing. */
+export type ExamConflictKind = "OVERLAP" | "TIME_UNKNOWN";
+export type ExamConflict = {
+  kind: ExamConflictKind;
+  date: string;
+  a: ExamRef;
+  b: ExamRef;
+  overlap: MinuteRange | null;
+};
+
+type CourseExam = { courseId: string; exam: Exam };
+
+const timeOf = (exam: Exam): MinuteRange | null =>
+  exam.startMinute === null || exam.endMinute === null
+    ? null
+    : { startMinute: exam.startMinute, endMinute: exam.endMinute };
+
+/** Each course's distinct exams: a Lecture and Lab carrying the same exam count once. */
+function distinctCourseExams(sections: Section[]): CourseExam[] {
+  const seen = new Map<string, CourseExam>();
+  for (const s of uniqueById(sections)) {
+    for (const exam of s.exams) {
+      const key = [s.courseId, exam.kind, exam.date, exam.startMinute, exam.endMinute].join("|");
+      if (!seen.has(key)) seen.set(key, { courseId: s.courseId, exam });
+    }
+  }
+  return [...seen.values()];
+}
+
+/**
+ * Exam conflicts between different courses on the same date. Midterm and Final are compared
+ * regardless of kind. Exams of the same course are never compared with each other.
+ */
+export function findExamConflicts(sections: Section[]): ExamConflict[] {
+  const exams = distinctCourseExams(sections);
+  const conflicts: ExamConflict[] = [];
+
+  for (let i = 0; i < exams.length; i++) {
+    for (let j = i + 1; j < exams.length; j++) {
+      const [x, y] = [exams[i], exams[j]];
+      if (x.courseId === y.courseId || x.exam.date !== y.exam.date) continue;
+
+      const [first, second] =
+        (compareText(x.courseId, y.courseId) || compareText(x.exam.kind, y.exam.kind)) <= 0 ? [x, y] : [y, x];
+      const [t1, t2] = [timeOf(first.exam), timeOf(second.exam)];
+      const base = {
+        date: x.exam.date,
+        a: { courseId: first.courseId, examKind: first.exam.kind },
+        b: { courseId: second.courseId, examKind: second.exam.kind },
+      };
+
+      if (t1 === null || t2 === null) {
+        conflicts.push({ kind: "TIME_UNKNOWN", ...base, overlap: null });
+        continue;
+      }
+      const overlap = overlapOf(t1, t2);
+      if (overlap) conflicts.push({ kind: "OVERLAP", ...base, overlap });
+    }
+  }
+
+  return conflicts.sort(
+    (p, q) =>
+      compareText(p.date, q.date) ||
+      compareText(p.a.courseId, q.a.courseId) ||
+      compareText(p.b.courseId, q.b.courseId) ||
+      compareText(p.a.examKind, q.a.examKind) ||
+      compareText(p.b.examKind, q.b.examKind) ||
+      (p.overlap?.startMinute ?? -1) - (q.overlap?.startMinute ?? -1) ||
+      (p.overlap?.endMinute ?? -1) - (q.overlap?.endMinute ?? -1),
+  );
 }

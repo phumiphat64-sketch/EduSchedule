@@ -1,0 +1,23 @@
+# deps / build
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+src/generated/
+
+# env
+.env*
+!.env.example
+
+# local agent / tool state
+.claude/settings.local.json
+.impeccable/config.local.json
+.superpowers/
+
+# misc
+.DS_Store
+npm-debug.log*
+.vercel

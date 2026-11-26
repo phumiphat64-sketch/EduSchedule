@@ -35,16 +35,21 @@ export async function loadSharedPlan(db: Db, token: string): Promise<SharedPlan 
   });
   if (!plan) return null;
   const summary = planSummary(plan);
-  const courses = await db.course.findMany({
-    where: { id: { in: summary.entries.map((e) => e.courseId) } },
-    include: courseInclude,
-    orderBy: { code: "asc" },
-  });
+  const [courses, catalog] = await Promise.all([
+    db.course.findMany({
+      where: { id: { in: summary.entries.map((e) => e.courseId) } },
+      include: courseInclude,
+      orderBy: { code: "asc" },
+    }),
+    db.course.findMany({ where: { ownerId: plan.ownerId, termId: plan.termId }, select: { id: true }, orderBy: { code: "asc" } }),
+  ]);
+  const order = new Map(catalog.map((c, i) => [c.id, i]));
   return {
     planName: plan.name,
     termLabel: plan.term.label,
     universityName: plan.term.university.name,
     courses: coursesFromDb(courses),
     entries: summary.entries,
+    paperIndex: Object.fromEntries(courses.map((c) => [c.id, order.get(c.id) ?? 0])),
   };
 }

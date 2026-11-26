@@ -28,7 +28,7 @@ async function demoGuest() {
   const byCode = (code: string) => ws.courses.find((c) => c.code === code)!;
   const sec = (code: string, kind: "LECTURE" | "LAB", number: string) =>
     byCode(code).sections.find((s) => s.kind === kind && s.number === number)!.id;
-  return { userId, ws, byCode, sec, planId: ws.plans[0].id };
+  return { userId, ws, byCode, sec, planId: ws.plans.find((p) => p.name === "แผน A")!.id };
 }
 
 describe("guest sessions", () => {
@@ -58,7 +58,7 @@ describe("demo workspace and loading", () => {
     expect(await loadWorkspace(db, await ensureGuest(db, newToken()))).toBeNull();
   });
 
-  it("creates a fictional university, a term, a catalog and one empty แผน A, once", async () => {
+  it("creates a fictional university, a term, a catalog, a sample plan with one clash and an empty แผน A, once", async () => {
     const { userId, ws } = await demoGuest();
     await ensureDemoWorkspace(db, userId);
     expect(await db.university.count({ where: { ownerId: userId } })).toBe(1);
@@ -67,7 +67,11 @@ describe("demo workspace and loading", () => {
     expect(ws.periods).toHaveLength(8);
     expect(ws.courses.length).toBeGreaterThanOrEqual(8);
     expect(ws.courses.every((c) => c.code.startsWith("DEMO"))).toBe(true);
-    expect(ws.plans).toEqual([{ id: ws.plans[0].id, name: "แผน A", position: 0, shareToken: null, entries: [] }]);
+    expect(ws.plans.map((p) => p.name)).toEqual(["แผนตัวอย่าง", "แผน A"]);
+    expect(ws.plans[1].entries).toEqual([]);
+    const sample = checkPlan(ws.courses, ws.plans[0].entries);
+    expect(sample.classConflicts).toHaveLength(1);
+    expect(sample.errors).toEqual([]);
   });
 
   it("includes paired NONE, LINKED and ANY courses, long Thai names and period meetings", async () => {
@@ -103,7 +107,7 @@ describe("plans", () => {
     expect(copy.name).toBe("แผน C");
     expect(copy.entries).toEqual([{ courseId: byCode("DEMO101").id, mainSectionId: sec("DEMO101", "LECTURE", "1"), labSectionId: null }]);
     expect(await renamePlan(db, userId, b.id, "  แผนสำรอง  ")).toEqual({ ok: true, value: { id: b.id, name: "แผนสำรอง" } });
-    expect((await loadWorkspace(db, userId))!.plans.map((p) => p.name)).toEqual(["แผน A", "แผนสำรอง", "แผน C"]);
+    expect((await loadWorkspace(db, userId))!.plans.map((p) => p.name)).toEqual(["แผนตัวอย่าง", "แผน A", "แผนสำรอง", "แผน C"]);
   });
 
   it("rejects empty, too-long and taken names", async () => {
@@ -116,6 +120,8 @@ describe("plans", () => {
 
   it("deletes a plan but never the last one", async () => {
     const { userId, ws, planId } = await demoGuest();
+    const sampleId = ws.plans[0].id;
+    expect(await deletePlan(db, userId, sampleId)).toEqual({ ok: true, value: undefined });
     expect(await deletePlan(db, userId, planId)).toEqual({ ok: false, error: "LAST_PLAN" });
     const b = await createPlan(db, userId, ws.term.id);
     expect(await deletePlan(db, userId, planId)).toEqual({ ok: true, value: undefined });
@@ -132,9 +138,10 @@ describe("saving selections", () => {
     ];
     expect(await savePlanEntries(db, userId, planId, entries)).toEqual({ ok: true, value: entries });
     const ws = (await loadWorkspace(db, userId))!;
-    expect(ws.plans[0].entries).toEqual(entries);
+    const saved = ws.plans.find((p) => p.id === planId)!;
+    expect(saved.entries).toEqual(entries);
     // DEMO101 sec 1 (Mon 09–12) clashes with DEMO201 lecture 1 (Mon periods 2–3).
-    expect(checkPlan(ws.courses, ws.plans[0].entries).classConflicts).toHaveLength(1);
+    expect(checkPlan(ws.courses, saved.entries).classConflicts).toHaveLength(1);
   });
 
   it("drops a lab when no main section is chosen", async () => {
@@ -181,6 +188,8 @@ describe("sharing", () => {
     const shared = (await loadSharedPlan(db, token))!;
     expect(shared).toMatchObject({ planName: "แผน A", termLabel: ws.term.label, universityName: ws.university.name, entries });
     expect(shared.courses.map((c) => c.code)).toEqual(["DEMO101"]);
+    // The friend sees the sender's paper colours: the course's position in the sender's catalog.
+    expect(shared.paperIndex).toEqual({ [byCode("DEMO101").id]: ws.courses.findIndex((c) => c.code === "DEMO101") });
     expect(JSON.stringify(shared)).not.toContain(userId);
   });
 
@@ -241,7 +250,8 @@ describe("courses", () => {
     await deleteCourse(db, userId, byCode("DEMO101").id);
     const ws = (await loadWorkspace(db, userId))!;
     expect(ws.courses.map((c) => c.code)).not.toContain("DEMO101");
-    expect(ws.plans[0].entries).toEqual([]);
+    expect(ws.plans.find((p) => p.id === planId)!.entries).toEqual([]);
+    expect(ws.plans.every((p) => p.entries.every((e) => e.courseId !== byCode("DEMO101").id))).toBe(true);
   });
 });
 

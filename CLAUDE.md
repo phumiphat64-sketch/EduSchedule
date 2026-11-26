@@ -19,7 +19,13 @@ npm run lint
 npm run build
 ```
 
+`/dev/break-ui?data=demo|worst|one|empty` (dev only, 404 in production) renders the planner with worst-case Thai data at the schema limits. Use it whenever you change the planner UI.
+
 Environment notes:
+- Next.js 16 differs from older versions. Read `node_modules/next/dist/docs/` before using an API (see `AGENTS.md`). In this project:
+  - middleware is `src/proxy.ts`
+  - `cacheComponents` is on, so per-request pages wrap their data in `<Suspense>` and call `await connection()` first
+- Turbopack keeps a persistent dev cache in `.next/dev`. If a new Tailwind class has no effect in `next dev`, stop the server, delete `.next/dev`, and restart.
 - Vitest is pinned to 4.1. This machine's Windows Application Control policy blocks rolldown's unsigned native binary, which Vitest 5 loads at startup.
 - npm 12 blocks package install scripts by default (`npm install-scripts ls`). Nothing currently needs them.
 - `prisma init` and similar CLIs may try to install agent skills into `.agents/` and `.claude/skills/`. Don't commit those without asking.
@@ -43,7 +49,19 @@ Environment notes:
   - Each course belongs to one student (`ownerId`), currently a cookie-identified guest `User`.
   - A null `ownerId` on `University` or `Course` is reserved for future shared catalogs.
   - Plans (`แผน A`, `แผน B`) belong to the user and term. Switching between them happens by route.
-- **Codes and copy:** engine codes are stable English strings. All Thai copy lives in `src/lib/i18n/th/`.
+- **Guest sessions:** `src/proxy.ts` gives every first visit a random httpOnly cookie (`eduschedule_guest`). The database stores only its SHA-256 hash (`User.guestTokenHash`), and the guest row is created on first use. A new guest gets the fictional demo workspace from `src/server/demo.ts`.
+- **Data-access layer (`src/server/`):**
+  - Every function takes `(db, userId, …)` and checks ownership. Another user's record throws `NotFoundError`, which looks the same as a missing one.
+  - It enforces the cross-row rules above.
+  - `savePlanEntries` rejects a duplicate course or a foreign section.
+  - Share links are random `Plan.shareToken`s. `loadSharedPlan` returns only that plan's courses.
+- **Server actions (`src/app/actions.ts`):** the only write path from the UI. Each one parses its input with zod (`src/server/action-schemas.ts`), resolves the guest with `requireGuestId()`, and calls the data-access layer.
+- **UI (`src/components/planner/`):**
+  - The planner holds plan edits on the client, runs `checkPlan` on every change, and autosaves. Saves are debounced, one request in flight per plan, and the newest edit wins.
+  - Timetable maths lives in pure, tested modules: `src/lib/timetable.ts` (lanes, merged clash marks, exam rows, Thai dates) and `src/lib/plan-edit.ts`.
+  - The visual world is the notice board (ประกาศตารางสอบ). Its direction contract is in `.impeccable/surfaces/src-app-page-tsx.md`, and its tokens are in `src/app/globals.css`.
+  - Stamp red is reserved for clashes.
+- **Codes and copy:** engine codes are stable English strings. All Thai copy lives in `src/lib/i18n/th/`. Standard terms come from `TERMS_TH`: หมู่เรียน (Sec), บรรยาย (Lecture), ปฏิบัติการ (Lab).
 - **Design and plans:** see `docs/superpowers/specs/` and `docs/superpowers/plans/`. Product context is in `PRODUCT.md`.
 
 ## Agent tooling in this repo

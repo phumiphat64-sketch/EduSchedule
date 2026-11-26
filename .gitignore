@@ -24,3 +24,10 @@ npm-debug.log*
 *.pem
 .pnp
 .pnp.*
+
+# Impeccable working material (screenshots, decision mocks, build notes, browser profiles)
+.impeccable/review/
+.impeccable/mocks/
+.impeccable/build/
+.impeccable/chrome-profile-*/
+.impeccable/hook.cache.json

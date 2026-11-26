@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Next.js / React (user's choice). Nothing has been scaffolded yet. Backend, accounts and persistence are still undecided.
+Next.js / React (user's choice): Next.js 16 App Router, Tailwind + shadcn/ui, Prisma + PostgreSQL. Persistence is per guest: an anonymous cookie, no account. Accounts and sync are still undecided.
 
 ## Users
 

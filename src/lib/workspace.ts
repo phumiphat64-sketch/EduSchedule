@@ -45,4 +45,6 @@ export type SharedPlan = {
   universityName: string;
   courses: CatalogCourse[];
   entries: Selection[];
+  /** Each course's position in the sender's catalog, so friends see the sender's paper colours. */
+  paperIndex: Record<string, number>;
 };

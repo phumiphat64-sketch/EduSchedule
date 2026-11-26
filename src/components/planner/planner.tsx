@@ -1,0 +1,416 @@
+"use client";
+
+import { CalendarDays, ListPlus } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import {
+  createCourseAction,
+  createPlanAction,
+  deleteCourseAction,
+  deletePlanAction,
+  duplicatePlanAction,
+  renamePlanAction,
+  savePlanAction,
+  sharePlanAction,
+  unsharePlanAction,
+} from "@/app/actions";
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { ACTION_ERRORS_TH, type ActionErrorCode } from "@/lib/i18n/th/forms";
+import { DAY_SHORT_TH } from "@/lib/i18n/th/schedule";
+import { checkPlan, type DayOfWeek, type Selection } from "@/lib/schedule";
+import { removeCourse, setSelection } from "@/lib/plan-edit";
+import { buildTimetable, chosenSections, creditTotal, examRows, paperFor } from "@/lib/timetable";
+import type { Workspace } from "@/lib/workspace";
+import { cn } from "@/lib/utils";
+import { AddCourseDialog, type CreateCourseResult } from "./add-course-dialog";
+import { CoursePanel } from "./course-panel";
+import { sectionShort } from "./format";
+import { ClashCounts, CreditMeter, ExamList, IssueList, SaveIndicator, type SaveState } from "./plan-summary";
+import { PlanRail } from "./plan-rail";
+import { TimetableGrid, type PreviewBlock } from "./timetable-grid";
+
+const LIMIT_KEY = "eduschedule:creditLimit";
+const message = (code: string) => ACTION_ERRORS_TH[code as ActionErrorCode] ?? ACTION_ERRORS_TH.NETWORK;
+
+export function Planner({ workspace }: { workspace: Workspace }) {
+  const { courses, plans, term, university, periods } = workspace;
+  const [activeId, setActiveId] = useState(plans[0].id);
+  const active = plans.find((p) => p.id === activeId) ?? plans[0];
+  const [edits, setEdits] = useState<Record<string, Selection[]>>({});
+  const selections = edits[active.id] ?? active.entries;
+  const [save, setSave] = useState<SaveState>("idle");
+  const [preview, setPreview] = useState<Selection | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [view, setView] = useState<"day" | "week">("day");
+  const [day, setDay] = useState<DayOfWeek>(1);
+  const [limit, setLimit] = useState(22);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, startTransition] = useTransition();
+
+  useEffect(() => {
+    const stored = Number(localStorage.getItem(LIMIT_KEY));
+    // Device-only values are read after hydration: the server cannot know them (and its clock may be UTC).
+    /* eslint-disable react-hooks/set-state-in-effect */
+    if (stored >= 1 && stored <= 40) setLimit(stored);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+
+  const courseIds = useMemo(() => courses.map((c) => c.id), [courses]);
+  const paperOf = useCallback((id: string) => paperFor(courseIds, id), [courseIds]);
+  const pairedOf = useCallback((id: string) => courses.find((c) => c.id === id)?.labPairing !== "NONE", [courses]);
+  const check = useMemo(() => checkPlan(courses, selections), [courses, selections]);
+
+  // Phone day view opens on the first clash, so a problem is never hidden on another day; with no
+  // clash it opens on today. Device-only (the server clock may be UTC), so it runs after hydration.
+  const firstClashDay = check.classConflicts[0]?.overlaps[0]?.dayOfWeek ?? null;
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- pick the opening day once per plan
+    setDay(firstClashDay ?? ((((new Date().getDay() + 6) % 7) + 1) as DayOfWeek));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when switching plans
+  }, [active.id]);
+
+  const previewBlocks: PreviewBlock[] = useMemo(() => {
+    if (!preview) return [];
+    return chosenSections(courses, [preview]).flatMap(({ course, section }) =>
+      section.meetings.map((m, i) => ({
+        key: `pv-${section.id}-${i}`,
+        dayOfWeek: m.dayOfWeek,
+        startMinute: m.startMinute,
+        endMinute: m.endMinute,
+        label: `${course.code} ${sectionShort(section.kind, section.number, course.labPairing !== "NONE")}`,
+      })),
+    );
+  }, [preview, courses]);
+
+  // While previewing another option of a course, draw the plan without that course's current pick.
+  const shown = preview ? check.selections.filter((s) => s.courseId !== preview.courseId) : check.selections;
+  // Every plan is drawn on the same grid: days and hours come from all plans plus any preview.
+  const scale = useMemo(() => {
+    const meetings = plans.flatMap((p) => chosenSections(courses, edits[p.id] ?? p.entries)).flatMap(({ section }) => section.meetings);
+    const ranges = [...meetings, ...previewBlocks];
+    return { days: ranges.map((m) => m.dayOfWeek), ranges };
+  }, [plans, edits, courses, previewBlocks]);
+  const timetable = useMemo(
+    () => buildTimetable(courses, shown, check.classConflicts.filter((c) => !preview || (c.a.courseId !== preview.courseId && c.b.courseId !== preview.courseId)), scale),
+    [courses, shown, check.classConflicts, preview, scale],
+  );
+  const codeOf = useCallback((id: string) => courses.find((c) => c.id === id)?.code ?? "?", [courses]);
+  const exams = useMemo(() => examRows(courses, check.selections, check.examConflicts), [courses, check]);
+  const credits = creditTotal(courses, selections);
+
+  // Autosave: debounced per plan, one request in flight per plan, and the newest edit always wins
+  // (a slow older save can never land after a newer one).
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const inFlight = useRef(new Set<string>());
+  const queued = useRef(new Map<string, Selection[]>());
+  const flush = useCallback(async (planId: string) => {
+    if (inFlight.current.has(planId)) return; // the running loop picks up the newest edit
+    inFlight.current.add(planId);
+    try {
+      while (queued.current.has(planId)) {
+        const next = queued.current.get(planId)!;
+        queued.current.delete(planId);
+        try {
+          const r = await savePlanAction(planId, next);
+          if (!queued.current.has(planId)) setSave(r.ok ? "saved" : "error");
+          if (!r.ok) setNotice(message(r.error));
+        } catch {
+          setSave("error");
+          setNotice(ACTION_ERRORS_TH.NETWORK);
+        }
+      }
+    } finally {
+      inFlight.current.delete(planId);
+    }
+  }, []);
+  const persist = useCallback(
+    (planId: string, next: Selection[]) => {
+      clearTimeout(timers.current.get(planId));
+      queued.current.set(planId, next);
+      setSave("saving");
+      timers.current.set(planId, setTimeout(() => void flush(planId), 600));
+    },
+    [flush],
+  );
+
+  // Every other action: report failures (including a dropped connection) instead of throwing.
+  const run = (work: () => Promise<void>) =>
+    startTransition(async () => {
+      try {
+        await work();
+      } catch {
+        setNotice(ACTION_ERRORS_TH.NETWORK);
+      }
+    });
+
+  const edit = (next: Selection[]) => {
+    setEdits((all) => ({ ...all, [active.id]: next }));
+    persist(active.id, next);
+  };
+
+  const focusCourse = (courseId: string) => {
+    setExpandedId(courseId);
+    if (window.matchMedia("(max-width: 1023px)").matches) setSheetOpen(true);
+    requestAnimationFrame(() => document.querySelector(`[data-course-id="${courseId}"]`)?.scrollIntoView({ block: "nearest" }));
+  };
+
+  // Phone: swipe the timetable sideways to switch plans. Tracks the finger 1:1, decides on release.
+  const swipe = useRef<{ x: number; t: number; id: number } | null>(null);
+  const swiped = useRef(false);
+  const swipeEl = useRef<HTMLDivElement>(null);
+  const onPointerDown = (e: React.PointerEvent) => {
+    swiped.current = false;
+    if (e.pointerType !== "touch" || plans.length < 2 || swipe.current) return;
+    swipe.current = { x: e.clientX, t: e.timeStamp, id: e.pointerId };
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!swipe.current || !swipeEl.current || e.pointerId !== swipe.current.id) return;
+    if (!swiped.current && Math.abs(e.clientX - swipe.current.x) > 10) {
+      swiped.current = true;
+      swipeEl.current.setPointerCapture(e.pointerId);
+    }
+    swipeEl.current.style.transition = "none";
+    swipeEl.current.style.transform = `translateX(${(e.clientX - swipe.current.x) * 0.9}px)`;
+  };
+  const onPointerEnd = (e: React.PointerEvent) => {
+    const s = swipe.current;
+    const el = swipeEl.current;
+    if (!s || !el || e.pointerId !== s.id) return;
+    swipe.current = null;
+    const dx = e.type === "pointercancel" ? 0 : e.clientX - s.x;
+    const velocity = Math.abs(dx) / Math.max(1, e.timeStamp - s.t);
+    el.style.transition = "transform 220ms var(--ease-out)";
+    el.style.transform = "translateX(0)";
+    if (Math.abs(dx) > el.offsetWidth * 0.3 || (Math.abs(dx) > 30 && velocity > 0.5)) {
+      const i = plans.findIndex((p) => p.id === active.id);
+      const next = plans[(i + (dx < 0 ? 1 : -1) + plans.length) % plans.length];
+      setActiveId(next.id);
+    }
+  };
+
+  const nameOf = (courseId: string) => {
+    const c = courses.find((x) => x.id === courseId);
+    return c ? `${c.code} ${c.nameTh}` : "?";
+  };
+
+  const panel = (
+    <CoursePanel
+      courses={courses}
+      selections={selections}
+      check={check}
+      paperOf={paperOf}
+      expandedId={expandedId}
+      onExpand={setExpandedId}
+      onPick={(s) => edit(setSelection(selections, s))}
+      onRemove={(id) => edit(removeCourse(selections, id))}
+      onPreview={setPreview}
+      onDeleteCourse={(id) =>
+        run(async () => {
+          const r = await deleteCourseAction(id);
+          if (!r.ok) setNotice(message(r.error));
+          else setEdits({});
+        })
+      }
+      onAddCourse={() => setAddOpen(true)}
+    />
+  );
+
+  return (
+    <div className="flex h-dvh flex-col overflow-clip">
+      <PlanRail
+        universityShort={university.shortName ?? university.name}
+        termLabel={term.label}
+        plans={plans}
+        activeId={active.id}
+        busy={busy}
+        onSelect={(id) => {
+          setActiveId(id);
+          setPreview(null);
+        }}
+        onCreate={() =>
+          run(async () => {
+            const r = await createPlanAction(term.id);
+            if (r.ok) setActiveId(r.value.id);
+            else setNotice(message(r.error));
+          })
+        }
+        onDuplicate={() =>
+          run(async () => {
+            const r = await duplicatePlanAction(active.id);
+            if (r.ok) setActiveId(r.value.id);
+            else setNotice(message(r.error));
+          })
+        }
+        onRename={async (name) => {
+          const r = await renamePlanAction(active.id, name);
+          return r.ok ? null : message(r.error);
+        }}
+        onDelete={async () => {
+          const r = await deletePlanAction(active.id);
+          if (!r.ok) return message(r.error);
+          setActiveId(plans.find((p) => p.id !== active.id)!.id);
+          return null;
+        }}
+        onShare={async () => {
+          const r = await sharePlanAction(active.id);
+          return r.ok ? null : message(r.error);
+        }}
+        onUnshare={async () => {
+          await unsharePlanAction(active.id);
+        }}
+      />
+
+      {notice && (
+        <div role="alert" className="flex items-center gap-3 border-b border-stamp/30 bg-stamp-soft px-4 py-2 text-sm text-stamp">
+          <span className="flex-1">{notice}</span>
+          <button type="button" onClick={() => setNotice(null)} className="min-h-9 px-2 font-semibold underline underline-offset-4">
+            ปิด
+          </button>
+        </div>
+      )}
+
+      <div className="grid min-h-0 flex-1 lg:grid-cols-[23rem_minmax(0,1fr)]">
+        <aside className="hidden min-h-0 border-r border-rule bg-[#fbfaf7] lg:block" aria-label="รายวิชา">
+          {panel}
+        </aside>
+
+        <main id="plan-panel" role="tabpanel" aria-labelledby={`plan-tab-${active.id}`} className="relative min-h-0 overflow-y-auto overscroll-contain">
+          <div className="mx-auto max-w-[1180px] space-y-5 px-4 pt-4 pb-28 lg:px-6 lg:pb-10">
+            <div className="flex flex-wrap items-end gap-x-6 gap-y-3 border-b-2 border-rule-strong pb-2.5">
+              <h1 className="text-[22px] leading-tight font-bold">ตารางเรียน {active.name}</h1>
+              <CreditMeter
+                total={credits}
+                limit={limit}
+                onLimitChange={(n) => {
+                  setLimit(n);
+                  localStorage.setItem(LIMIT_KEY, String(n));
+                }}
+              />
+              <div className="ml-auto flex flex-none flex-wrap items-center justify-end gap-x-4 gap-y-1 max-lg:hidden">
+                <ClashCounts check={check} entries={selections.length} />
+                <SaveIndicator state={save} onRetry={() => persist(active.id, selections)} />
+              </div>
+            </div>
+
+            {/* Phone: day chips and day/week switch */}
+            <div className="flex items-center gap-2 lg:hidden">
+              <div className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1" role="group" aria-label="เลือกวัน">
+                {timetable.days.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={view === "day" && day === d}
+                    onClick={() => {
+                      setDay(d);
+                      setView("day");
+                    }}
+                    className={cn(
+                      "press min-h-11 min-w-0 rounded-[4px] border px-0.5 font-semibold",
+                      view === "day" && day === d ? "border-navy bg-navy text-white" : "border-input bg-sheet",
+                    )}
+                  >
+                    {DAY_SHORT_TH[d]}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                aria-pressed={view === "week"}
+                onClick={() => setView(view === "week" ? "day" : "week")}
+                aria-label="ดูทั้งสัปดาห์"
+                title="ดูทั้งสัปดาห์"
+                className={cn("press flex min-h-11 w-11 shrink-0 items-center justify-center rounded-[4px] border", view === "week" ? "border-navy bg-navy text-white" : "border-input bg-sheet")}
+              >
+                <CalendarDays className="size-5" aria-hidden />
+              </button>
+            </div>
+
+            <div
+              ref={swipeEl}
+              className="touch-pan-y"
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerEnd}
+              onPointerCancel={onPointerEnd}
+              onClickCapture={(e) => {
+                if (swiped.current) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  swiped.current = false;
+                }
+              }}
+            >
+              <div key={active.id} className="fade-in">
+                <TimetableGrid
+                  timetable={timetable}
+                  paperOf={paperOf}
+                  pairedOf={pairedOf}
+                  preview={previewBlocks}
+                  view={view}
+                  day={day}
+                  onBlockClick={focusCourse}
+                  codeOf={codeOf}
+                  caption={`ตารางเรียน ${active.name} ${term.label}`}
+                />
+              </div>
+            </div>
+            {selections.length === 0 && (
+              <p className="border border-dashed border-input bg-sheet px-4 py-3 text-ink-soft">
+                {courses.length === 0 ? "ยังไม่มีรายวิชาในภาคเรียนนี้ กด “เพิ่มวิชาเอง” แล้วพิมพ์ข้อมูลจากระบบลงทะเบียน" : "แผนนี้ยังว่างอยู่ เลือกวิชาจาก"}
+                {courses.length > 0 && (
+                  <>
+                    <span className="max-lg:hidden">รายการด้านซ้าย</span>
+                    <span className="lg:hidden">ปุ่ม “เลือกวิชา” ด้านล่าง</span> แล้วตารางจะเตือนทันทีถ้าเวลาเรียนหรือเวลาสอบชนกัน
+                  </>
+                )}
+              </p>
+            )}
+
+            <IssueList check={check} courses={courses} onFocusCourse={focusCourse} />
+            <ExamList rows={exams} nameOf={nameOf} />
+          </div>
+        </main>
+      </div>
+
+      {/* Phone: pinned status bar and the course sheet */}
+      <div className="flex items-center gap-3 border-t border-rule-strong bg-sheet px-4 pt-2.5 [padding-bottom:max(0.625rem,env(safe-area-inset-bottom))] lg:hidden">
+        <div className="min-w-0 flex-1 text-sm">
+          <ClashCounts check={check} entries={selections.length} compact />
+          <SaveIndicator state={save} onRetry={() => persist(active.id, selections)} />
+        </div>
+        <button
+          type="button"
+          data-pick-courses
+          onClick={() => setSheetOpen(true)}
+          className="press flex min-h-12 shrink-0 items-center gap-2 rounded-[4px] bg-navy px-4 font-semibold text-white"
+        >
+          <ListPlus className="size-5" aria-hidden /> เลือกวิชา
+        </button>
+      </div>
+
+      <Drawer open={sheetOpen} onOpenChange={setSheetOpen} showSwipeHandle>
+        <DrawerContent className="h-[88dvh] rounded-t-[8px] bg-[#fbfaf7] lg:hidden">
+          <DrawerTitle className="sr-only">เลือกวิชาและหมู่เรียน</DrawerTitle>
+          <DrawerDescription className="sr-only">ค้นหาวิชา เลือกหมู่เรียน (Sec) และปฏิบัติการ (Lab) ตารางจะเตือนทันทีถ้าชน</DrawerDescription>
+          <div className="min-h-0 flex-1">{panel}</div>
+        </DrawerContent>
+      </Drawer>
+
+      <AddCourseDialog
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        periods={periods}
+        onSubmit={async (input): Promise<CreateCourseResult> => {
+          try {
+            const r = await createCourseAction(term.id, input);
+            if (r.ok) return { ok: true };
+            return { ok: false, message: message(r.error), fieldErrors: "fieldErrors" in r ? r.fieldErrors : undefined };
+          } catch {
+            return { ok: false, message: ACTION_ERRORS_TH.NETWORK };
+          }
+        }}
+      />
+    </div>
+  );
+}

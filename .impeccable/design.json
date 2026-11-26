@@ -1,0 +1,482 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-26T14:47:58.225Z",
+  "title": "Design System: EduSchedule",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Board Paper",
+        "canonical": "#f4f3ef",
+        "tonalRamp": [
+          "#22211d",
+          "#3b3a35",
+          "#5a5852",
+          "#7d7b74",
+          "#a3a199",
+          "#c9c7bf",
+          "#e6e4dd",
+          "#f4f3ef"
+        ]
+      },
+      "sheet": {
+        "role": "neutral",
+        "displayName": "Printed Sheet",
+        "canonical": "#fffdf8",
+        "tonalRamp": [
+          "#25231e",
+          "#3e3c35",
+          "#5d5a52",
+          "#817e75",
+          "#a8a59b",
+          "#cfccc2",
+          "#ece9e1",
+          "#fffdf8"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel Paper",
+        "canonical": "#fbfaf7",
+        "tonalRamp": [
+          "#232220",
+          "#3c3b38",
+          "#5b5a56",
+          "#7f7d79",
+          "#a5a39f",
+          "#cccac6",
+          "#e9e8e4",
+          "#fbfaf7"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#14182b",
+        "tonalRamp": [
+          "#14182b",
+          "#252a40",
+          "#3a3f57",
+          "#565b72",
+          "#777b90",
+          "#9ea1b2",
+          "#c8cad5",
+          "#eceef3"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "#4f5163",
+        "tonalRamp": [
+          "#1a1b24",
+          "#2d2f3b",
+          "#4f5163",
+          "#6b6d7e",
+          "#8b8c9b",
+          "#adaeba",
+          "#d0d1d8",
+          "#eeeef2"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Hairline Rule",
+        "canonical": "#dcd8cc",
+        "tonalRamp": [
+          "#26241f",
+          "#3f3c34",
+          "#5f5b50",
+          "#827e71",
+          "#a8a397",
+          "#cbc7ba",
+          "#dcd8cc",
+          "#f2f0ea"
+        ]
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Rule Strong",
+        "canonical": "#14182b",
+        "tonalRamp": [
+          "#14182b",
+          "#252a40",
+          "#3a3f57",
+          "#565b72",
+          "#777b90",
+          "#9ea1b2",
+          "#c8cad5",
+          "#eceef3"
+        ]
+      },
+      "input-stroke": {
+        "role": "neutral",
+        "displayName": "Field Stroke",
+        "canonical": "#b9b5a8",
+        "tonalRamp": [
+          "#25231e",
+          "#3d3b33",
+          "#5c5950",
+          "#7e7a6f",
+          "#9f9b8f",
+          "#b9b5a8",
+          "#d9d6cc",
+          "#f1efe9"
+        ]
+      },
+      "navy": {
+        "role": "primary",
+        "displayName": "Letterhead Navy",
+        "canonical": "#1d2b5a",
+        "tonalRamp": [
+          "#0e1530",
+          "#1d2b5a",
+          "#2f4078",
+          "#4a5b94",
+          "#6f7fb0",
+          "#9ba6cb",
+          "#c9d0e6",
+          "#e3e7f3"
+        ]
+      },
+      "navy-soft": {
+        "role": "primary",
+        "displayName": "Navy Wash",
+        "canonical": "#e3e7f3",
+        "tonalRamp": [
+          "#1d2b5a",
+          "#34437a",
+          "#56649a",
+          "#7d89b6",
+          "#a5aed0",
+          "#c6cce3",
+          "#e3e7f3",
+          "#f3f5fa"
+        ]
+      },
+      "stamp": {
+        "role": "secondary",
+        "displayName": "Rubber-Stamp Red",
+        "canonical": "#b3261e",
+        "tonalRamp": [
+          "#3d0c09",
+          "#6e1712",
+          "#b3261e",
+          "#cf4a40",
+          "#e2786f",
+          "#eea7a0",
+          "#f6d0cc",
+          "#fbe7e5"
+        ]
+      },
+      "stamp-soft": {
+        "role": "secondary",
+        "displayName": "Stamp Wash",
+        "canonical": "#fbe7e5",
+        "tonalRamp": [
+          "#6e1712",
+          "#93261e",
+          "#b8463d",
+          "#d3726a",
+          "#e69d96",
+          "#f2c4bf",
+          "#fbe7e5",
+          "#fdf4f3"
+        ]
+      },
+      "amber": {
+        "role": "tertiary",
+        "displayName": "Pending Amber",
+        "canonical": "#7a5600",
+        "tonalRamp": [
+          "#2a1d00",
+          "#4d3600",
+          "#7a5600",
+          "#9e7413",
+          "#bf9640",
+          "#d9b977",
+          "#eed9ad",
+          "#faf0dc"
+        ]
+      },
+      "paper-pink": {
+        "role": "tertiary",
+        "displayName": "Pink Stock (ชมพู)",
+        "canonical": "#f6c9d4"
+      },
+      "paper-yellow": {
+        "role": "tertiary",
+        "displayName": "Yellow Stock (เหลือง)",
+        "canonical": "#f8e48a"
+      },
+      "paper-green": {
+        "role": "tertiary",
+        "displayName": "Green Stock (เขียว)",
+        "canonical": "#bfe3c6"
+      },
+      "paper-blue": {
+        "role": "tertiary",
+        "displayName": "Blue Stock (ฟ้า)",
+        "canonical": "#bcd7f2"
+      },
+      "paper-orange": {
+        "role": "tertiary",
+        "displayName": "Orange Stock (ส้ม)",
+        "canonical": "#f9c9a0"
+      },
+      "paper-lilac": {
+        "role": "tertiary",
+        "displayName": "Lilac Stock (ม่วง)",
+        "canonical": "#d9cdf0"
+      },
+      "paper-mint": {
+        "role": "tertiary",
+        "displayName": "Mint Stock (มิ้นต์)",
+        "canonical": "#b9e6e0"
+      },
+      "paper-sand": {
+        "role": "tertiary",
+        "displayName": "Sand Stock (ทราย)",
+        "canonical": "#e6dcc3"
+      },
+      "secondary-wash": {
+        "role": "neutral",
+        "displayName": "Secondary Wash",
+        "canonical": "#e9e7df",
+        "tonalRamp": [
+          "#24231f",
+          "#3d3b35",
+          "#5c5a53",
+          "#807e76",
+          "#a6a39b",
+          "#cbc9c0",
+          "#e9e7df",
+          "#f6f5f1"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The page heading on its 2px ink rule."
+      },
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "EduSchedule in the navy rail."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section headings: สิ่งที่ต้องแก้, ตารางสอบ, รายวิชาในแผน."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Base text, course rows, buttons, tabs."
+      },
+      "body-sm": {
+        "displayName": "Body Small",
+        "purpose": "Section options, chips, status, issue and exam rows."
+      },
+      "block-code": {
+        "displayName": "Block Code",
+        "purpose": "Course code on a timetable block, tabular."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Hour labels, block meta, preview labels."
+      },
+      "stamp": {
+        "displayName": "Stamp",
+        "purpose": "The rotated ชน stamp; 16px below 1024px."
+      }
+    },
+    "shadows": [],
+    "patterns": [
+      {
+        "name": "clash-hatch",
+        "value": "repeating-linear-gradient(45deg, rgb(179 38 30 / 0.42) 0 1.5px, transparent 1.5px 7px), repeating-linear-gradient(-45deg, rgb(179 38 30 / 0.42) 0 1.5px, transparent 1.5px 7px); outline: 1.5px solid #b3261e; outline-offset: -1.5px",
+        "purpose": "Clash overlap on the grid; reads without colour."
+      },
+      {
+        "name": "hour-rules",
+        "value": "repeating-linear-gradient(to bottom, transparent 0 calc(var(--hour) - 1px), var(--rule) calc(var(--hour) - 1px) var(--hour))",
+        "purpose": "Hairline hour lines in each day column."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "The only easing in use: press, fade, stamp, swipe return."
+      },
+      {
+        "name": "press",
+        "value": "transform 120ms ease-out to scale(0.97) on :active",
+        "purpose": "Pointer-down feedback on every control."
+      },
+      {
+        "name": "fade-in",
+        "value": "opacity 0 to 1, 150ms ease-out via @starting-style",
+        "purpose": "Course blocks and plan switches; nothing moves."
+      },
+      {
+        "name": "stamp-press",
+        "value": "from rotate(-8deg) scale(1.25), opacity 0 to rotate(-8deg), 220ms ease-out",
+        "purpose": "The ชน and พร้อมลงทะเบียน stamps pressing in once. Reduced motion: opacity only, 150ms linear."
+      },
+      {
+        "name": "swipe-return",
+        "value": "transform 220ms ease-out",
+        "purpose": "Phone plan swipe settling after release; tracks the finger 1:1 during the drag."
+      },
+      {
+        "name": "state-colour",
+        "value": "150ms",
+        "purpose": "Plan tab colour change and the course-row chevron rotation."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Navy action: เลือกวิชา, สร้างลิงก์แชร์, บันทึกชื่อ.",
+      "html": "<button class=\"ds-btn-primary\">สร้างลิงก์แชร์</button>",
+      "css": ".ds-btn-primary { background: #1d2b5a; color: #fff; font: 600 15px/1.5 Sarabun, 'Noto Sans Thai', system-ui, sans-serif; min-height: 44px; padding: 0 16px; border: 0; border-radius: 4px; cursor: pointer; transition: transform 120ms cubic-bezier(0.23,1,0.32,1); } .ds-btn-primary:active { transform: scale(0.97); } .ds-btn-primary:focus-visible { outline: 2px solid #1d2b5a; outline-offset: 2px; } .ds-btn-primary:disabled { opacity: .6; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary actions such as นำออกจากแผน and ส่งทาง LINE.",
+      "html": "<button class=\"ds-btn-outline\">นำออกจากแผน</button>",
+      "css": ".ds-btn-outline { background: #fffdf8; color: #14182b; font: 400 14px/1.43 Sarabun, 'Noto Sans Thai', system-ui, sans-serif; min-height: 40px; padding: 0 12px; border: 1px solid #b9b5a8; border-radius: 4px; cursor: pointer; transition: transform 120ms cubic-bezier(0.23,1,0.32,1); } .ds-btn-outline:hover { border-color: #1d2b5a; } .ds-btn-outline:active { transform: scale(0.97); } .ds-btn-outline:focus-visible { outline: 2px solid #1d2b5a; outline-offset: 2px; }"
+    },
+    {
+      "name": "Two-Step Delete",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Isolated, quiet destructive action: soft-ink text, armed to a filled ink button on first press.",
+      "html": "<div style=\"display:flex;gap:8px\"><button class=\"ds-btn-delete\">ลบวิชานี้</button><button class=\"ds-btn-delete is-armed\">กดอีกครั้งเพื่อลบวิชานี้</button></div>",
+      "css": ".ds-btn-delete { background: transparent; color: #4f5163; font: 400 14px/1.43 Sarabun, 'Noto Sans Thai', system-ui, sans-serif; min-height: 40px; padding: 0 12px; border: 0; border-radius: 4px; cursor: pointer; transition: transform 120ms cubic-bezier(0.23,1,0.32,1); } .ds-btn-delete:hover { background: #e9e7df; color: #14182b; } .ds-btn-delete.is-armed { background: #14182b; color: #fff; font-weight: 600; } .ds-btn-delete:active { transform: scale(0.97); } .ds-btn-delete:focus-visible { outline: 2px solid #1d2b5a; outline-offset: 2px; }"
+    },
+    {
+      "name": "Filter Chips",
+      "kind": "chip",
+      "refersTo": "chip-filter",
+      "description": "Course filters as ruled 4px tabs (not pills); the selected one is navy.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip\" aria-pressed=\"true\">ทุกวิชา</button><button class=\"ds-chip\" aria-pressed=\"false\">ในแผนนี้ <span class=\"ds-tnum\">5</span></button><button class=\"ds-chip\" aria-pressed=\"false\">ลงได้ไม่ชน</button></div>",
+      "css": ".ds-chips { display: flex; flex-wrap: wrap; gap: 6px; } .ds-chip { background: #fffdf8; color: #14182b; font: 400 14px/1.43 Sarabun, 'Noto Sans Thai', system-ui, sans-serif; min-height: 36px; padding: 0 12px; border: 1px solid #b9b5a8; border-radius: 4px; cursor: pointer; transition: transform 120ms cubic-bezier(0.23,1,0.32,1); } .ds-chip:hover { border-color: #1d2b5a; } .ds-chip[aria-pressed=true] { background: #1d2b5a; border-color: #1d2b5a; color: #fff; } .ds-chip:active { transform: scale(0.97); } .ds-chip:focus-visible { outline: 2px solid #1d2b5a; outline-offset: 2px; } .ds-tnum { font-variant-numeric: tabular-nums; opacity: .8; }"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "Course search at the top of the panel.",
+      "html": "<label class=\"ds-search\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg><input type=\"search\" placeholder=\"ค้นหารหัสวิชาหรือชื่อวิชา\"></label>",
+      "css": ".ds-search { position: relative; display: block; max-width: 340px; } .ds-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #4f5163; } .ds-search input { width: 100%; height: 44px; padding: 0 12px 0 36px; background: #fffdf8; color: #14182b; font: 400 16px Sarabun, 'Noto Sans Thai', system-ui, sans-serif; border: 1px solid #b9b5a8; border-radius: 4px; caret-color: #1d2b5a; } .ds-search input::placeholder { color: #4f5163; } .ds-search input:focus-visible { border-color: #1d2b5a; outline: 2px solid #1d2b5a; outline-offset: 2px; }"
+    },
+    {
+      "name": "Plan Rail",
+      "kind": "nav",
+      "refersTo": "plan-tab",
+      "description": "Navy rail with plan tabs; the active tab is cut into the board.",
+      "html": "<header class=\"ds-rail\"><div class=\"ds-rail-brand\"><b>EduSchedule</b><small>ม.ตัวอย่าง · ภาคเรียนที่ 2/2569</small></div><nav class=\"ds-rail-tabs\" role=\"tablist\"><button role=\"tab\" aria-selected=\"true\">แผน A</button><button role=\"tab\" aria-selected=\"false\">แผน B</button></nav><button class=\"ds-rail-share\">แชร์ลิงก์</button></header>",
+      "css": ".ds-rail { display: flex; align-items: stretch; gap: 24px; height: 56px; padding: 0 16px; background: #1d2b5a; color: #fff; font-family: Sarabun, 'Noto Sans Thai', system-ui, sans-serif; } .ds-rail-brand { display: flex; flex-direction: column; justify-content: center; line-height: 1.25; } .ds-rail-brand b { font-size: 17px; } .ds-rail-brand small { font-size: 12px; color: rgb(255 255 255 / .7); } .ds-rail-tabs { display: flex; align-items: flex-end; gap: 4px; flex: 1; } .ds-rail-tabs button { height: 44px; padding: 0 16px; border: 0; border-radius: 4px 4px 0 0; background: transparent; color: rgb(255 255 255 / .75); font: 600 15px Sarabun, 'Noto Sans Thai', system-ui, sans-serif; cursor: pointer; transition: background-color 150ms, color 150ms; } .ds-rail-tabs button:hover { background: rgb(255 255 255 / .1); color: #fff; } .ds-rail-tabs button[aria-selected=true] { background: #f4f3ef; color: #1d2b5a; } .ds-rail-tabs button:focus-visible, .ds-rail-share:focus-visible { outline: 2px solid #fff; outline-offset: 2px; } .ds-rail-share { align-self: center; height: 40px; padding: 0 12px; border: 0; border-radius: 4px; background: #fff; color: #1d2b5a; font: 600 15px Sarabun, 'Noto Sans Thai', system-ui, sans-serif; cursor: pointer; transition: transform 120ms cubic-bezier(0.23,1,0.32,1); } .ds-rail-share:hover { background: #e3e7f3; } .ds-rail-share:active { transform: scale(0.97); }"
+    },
+    {
+      "name": "Section Option",
+      "kind": "custom",
+      "refersTo": "section-option",
+      "description": "Radio row for a Sec or Lab, with its clash count; selected is navy-washed.",
+      "html": "<div class=\"ds-opts\"><label class=\"ds-opt is-on\"><input type=\"radio\" name=\"s\" checked><span><b>หมู่เรียน (Sec) 1</b><span class=\"ds-soft\">จ. 09:00–10:50</span></span><em>ไม่ชน</em></label><label class=\"ds-opt\"><input type=\"radio\" name=\"s\"><span><b>หมู่เรียน (Sec) 2</b><span class=\"ds-soft\">อ. 13:00–14:50</span></span><em class=\"is-clash\">ชน 1</em></label></div>",
+      "css": ".ds-opts { display: grid; gap: 4px; max-width: 320px; font: 400 14px/1.43 Sarabun, 'Noto Sans Thai', system-ui, sans-serif; color: #14182b; } .ds-opt { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 8px 10px; background: #f4f3ef; border: 1px solid #dcd8cc; border-radius: 4px; cursor: pointer; } .ds-opt:hover { border-color: rgb(29 43 90 / .5); } .ds-opt.is-on { background: #e3e7f3; border-color: #1d2b5a; } .ds-opt input { margin-top: 4px; accent-color: #1d2b5a; } .ds-opt > span { flex: 1; } .ds-opt b { font-weight: 600; } .ds-soft { display: block; color: #4f5163; font-variant-numeric: tabular-nums; } .ds-opt em { font-style: normal; font-size: 12px; font-weight: 600; color: #4f5163; } .ds-opt em.is-clash { color: #b3261e; } .ds-opt:focus-within { outline: 2px solid #1d2b5a; outline-offset: 2px; }"
+    },
+    {
+      "name": "Timetable Block with Clash Stamp",
+      "kind": "custom",
+      "refersTo": "course-block",
+      "description": "Paper-stock course blocks on the ruled grid, a hatched clash with the ชน stamp, and the dashed navy preview ink.",
+      "html": "<div class=\"ds-col\"><button class=\"ds-block\" style=\"top:0;height:112px;left:2px;width:calc(50% - 4px);background:#bcd7f2;border-color:#b3261e;color:#0f2c4d\"><b>DEMO201</b><span>บรรยาย 1</span></button><button class=\"ds-block\" style=\"top:0;height:168px;left:calc(50% + 2px);width:calc(50% - 4px);background:#bfe3c6;border-color:#b3261e;color:#103a1c\"><b>DEMO101</b><span>Sec 1</span></button><div class=\"ds-hatch\" style=\"top:0;height:112px\"><span class=\"ds-stamp\">ชน</span></div><div class=\"ds-preview\" style=\"top:196px;height:84px\">DEMO112 Sec 2</div></div>",
+      "css": ".ds-col { position: relative; width: 240px; height: 300px; background-color: #fffdf8; background-image: repeating-linear-gradient(to bottom, transparent 0 55px, #dcd8cc 55px 56px); border: 1px solid #14182b; font-family: Sarabun, 'Noto Sans Thai', system-ui, sans-serif; } .ds-block { position: absolute; display: flex; flex-direction: column; padding: 4px 6px; border: 1px solid; text-align: left; line-height: 1.375; cursor: pointer; transition: transform 120ms cubic-bezier(0.23,1,0.32,1); } .ds-block b { font-size: 13px; font-variant-numeric: tabular-nums; } .ds-block span { font-size: 12px; font-weight: 500; } .ds-block:active { transform: scale(0.97); } .ds-block:focus-visible { outline: 2px solid #1d2b5a; outline-offset: 2px; z-index: 20; } .ds-hatch { position: absolute; left: 2px; right: 2px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; pointer-events: none; background-image: repeating-linear-gradient(45deg, rgb(179 38 30 / .42) 0 1.5px, transparent 1.5px 7px), repeating-linear-gradient(-45deg, rgb(179 38 30 / .42) 0 1.5px, transparent 1.5px 7px); outline: 1.5px solid #b3261e; outline-offset: -1.5px; } .ds-stamp { transform: rotate(-8deg); padding: 0 8px; border: 3px solid #b3261e; border-radius: 5px; background: rgb(255 253 248 / .9); color: #b3261e; font-size: 20px; font-weight: 700; line-height: 1.25; } .ds-preview { position: absolute; left: 2px; right: 2px; padding: 4px 6px; border: 2px dashed #1d2b5a; background: rgb(227 231 243 / .7); color: #1d2b5a; font-size: 12px; font-weight: 600; pointer-events: none; }"
+    },
+    {
+      "name": "Ready Stamp and Credit Meter",
+      "kind": "custom",
+      "refersTo": "stamp-ready",
+      "description": "The heading line: credits against the limit and the navy verdict stamp for a clean plan.",
+      "html": "<div class=\"ds-head\"><h1>ตารางเรียน แผน B</h1><div class=\"ds-meter\"><div><b>19</b><span class=\"ds-soft\"> / </span><u>22</u><span class=\"ds-soft\"> หน่วยกิต</span></div><div class=\"ds-track\"><i style=\"width:86%\"></i></div></div><span class=\"ds-ready\">ไม่ชน · พร้อมลงทะเบียน</span></div>",
+      "css": ".ds-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; padding-bottom: 10px; border-bottom: 2px solid #14182b; color: #14182b; font-family: Sarabun, 'Noto Sans Thai', system-ui, sans-serif; } .ds-head h1 { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 700; } .ds-meter { font-size: 14px; font-variant-numeric: tabular-nums; } .ds-meter b { font-size: 18px; } .ds-meter u { text-decoration-style: dotted; text-underline-offset: 4px; } .ds-soft { color: #4f5163; } .ds-track { margin-top: 4px; width: 144px; height: 6px; background: #dcd8cc; } .ds-track i { display: block; height: 100%; background: #1d2b5a; } .ds-ready { margin-left: auto; display: inline-block; transform: rotate(-8deg); padding: 2px 10px; border: 2.5px solid #1d2b5a; border-radius: 5px; color: #1d2b5a; font-weight: 700; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Notice Board (ประกาศตารางสอบ)",
+    "overview": "EduSchedule reads as the university's own timetable notice pinned to a board: an off-white board ground, a slightly warmer printed sheet, ink text, hairline ruled tables and an official letterhead navy for structure. Every course is a sheet of coloured A4 paper stock laid on the ruled week. The interface is dense and plain the way a registrar's printout is plain. It is light only, because the paper it imitates is light.\n\nEmphasis is rationed. Navy carries structure and selection; red belongs to clashes and to things that are wrong (an error, credits over the limit), and only a clash gets the hatch and the rotated rubber stamp \"ชน\". Destruction is quiet: it speaks in ink, not red. A clean plan earns the matching navy stamp \"ไม่ชน · พร้อมลงทะเบียน\". Motion is the press of a stamp and the short fade of a sheet onto the same grid; nothing slides around the board.\n\nThe world refuses the rounded pastel calendar app and the dark dashboard: corners stay square or near-square, depth comes from rules and paper colour rather than shadows, and there is no dark theme.",
+    "keyCharacteristics": [
+      "Paper ground, printed sheet, ink text, hairline rules; light only.",
+      "Eight A4 paper stocks colour the courses, each with its own edge and readable ink.",
+      "Navy for structure and selection; stamp red for clashes, errors and credit overflow; ink for destruction; amber for pending.",
+      "Square tables and blocks, 4px controls, a 5px rubber-stamp outline.",
+      "Sarabun throughout, tabular figures for every time, credit and code.",
+      "Two stamps, both pressed in once; everything else fades or does not move."
+    ],
+    "rules": [
+      {
+        "name": "The One Shout Rule",
+        "body": "Red is never decoration and never a delete button. It marks a clash, an error, or credits over the limit, and only a clash gets the hatch and the rotated stamp.",
+        "section": "colors"
+      },
+      {
+        "name": "The Reserved Preview Ink Rule",
+        "body": "Navy at 2px, dashed, over a navy wash is the preview ink, and it means one thing: \"this is where that section would land\". No other element uses a dashed navy outline on the grid.",
+        "section": "colors"
+      },
+      {
+        "name": "The Never Colour Alone Rule",
+        "body": "A clash is always hatch plus stamp plus text (\"ชน\", counts, codes), so it reads without colour; pending and error states always carry words.",
+        "section": "colors"
+      },
+      {
+        "name": "The Printed Table Rule",
+        "body": "Every time, date, credit count and course code is set with tabular figures so columns align like a printed table.",
+        "section": "typography"
+      },
+      {
+        "name": "The 16px Field Rule",
+        "body": "Inputs, selects and textareas are 16px so iOS never zooms into a field.",
+        "section": "typography"
+      },
+      {
+        "name": "The Paper Not Shadow Rule",
+        "body": "Separate surfaces with a paper step and a hairline rule, never with a drop shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do draw every plan on the same grid scale (Monday to Saturday, shared hours) so switching plans compares like with like.",
+      "Do give each course its paper stock from catalog order and use that stock's own ink for text on it.",
+      "Do mark a clash with hatch, stamp and words together, and open the phone day view on the first clash day.",
+      "Do keep destructive actions isolated, two-step (arm then confirm, or a confirm dialog) and in ink, not red.",
+      "Do set times, dates, credits and codes with tabular figures.",
+      "Do use the 0.97 press on controls and keep other motion to opacity, except the stamp press."
+    ],
+    "donts": [
+      "Don't use stamp red for decoration, emphasis, brand or delete buttons; it is for clashes, errors and credit overflow only.",
+      "Don't use the dashed navy outline for anything but the section preview.",
+      "Don't add drop shadows or a dark theme to planner surfaces.",
+      "Don't round tables, grid cells or course blocks; controls stop at 4px.",
+      "Don't block an action because of a clash; clashes warn, never block.",
+      "Don't use the stamp form (rotated, bordered) for anything but the two plan verdicts."
+    ]
+  }
+}

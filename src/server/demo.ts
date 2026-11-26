@@ -200,8 +200,22 @@ export const SEED_PLANS: SamplePlan[] = [
   },
 ];
 
-/** A guest's first workspace: one empty แผน A. */
-export const GUEST_PLANS: SamplePlan[] = [{ name: "แผน A", entries: () => [] }];
+/**
+ * A guest's first workspace: a labelled sample plan that shows the planner at work (one real
+ * class clash, stamped) and an empty แผน A to start their own.
+ */
+export const GUEST_PLANS: SamplePlan[] = [
+  {
+    name: "แผนตัวอย่าง",
+    entries: (c) => [
+      { courseId: c.get("DEMO101")!.id, mainSectionId: c.get("DEMO101")!.sections.get("LECTURE 1")!, labSectionId: null },
+      { courseId: c.get("DEMO112")!.id, mainSectionId: c.get("DEMO112")!.sections.get("LECTURE 1")!, labSectionId: c.get("DEMO112")!.sections.get("LAB 800")! },
+      { courseId: c.get("DEMO201")!.id, mainSectionId: c.get("DEMO201")!.sections.get("LECTURE 1")!, labSectionId: c.get("DEMO201")!.sections.get("LAB 1")! },
+      { courseId: c.get("DEMO021")!.id, mainSectionId: c.get("DEMO021")!.sections.get("LECTURE 1")!, labSectionId: null },
+    ],
+  },
+  { name: "แผน A", entries: () => [] },
+];
 
 /**
  * Creates the sample workspace for a user who has none yet. Idempotent and safe against two tabs

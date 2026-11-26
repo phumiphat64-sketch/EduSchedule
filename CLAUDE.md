@@ -32,7 +32,13 @@ Environment notes:
   - Class conflicts are grouped per section pair, with every overlapping slot listed.
   - Exam conflicts are per course pair and date. Identical exams on a course's Lecture and Lab count once. A missing time on the same date gives `TIME_UNKNOWN`.
 - **Time:** stored as minutes since midnight. Meetings also keep their source: `CLOCK`, or `PERIOD` plus `periodStart`/`periodEnd`. Minutes are computed from the university's `Period` table at save time. Exam dates are `@db.Date` and become `YYYY-MM-DD` strings in the engine. Nothing is ever timezone-converted.
-- **`from-db.ts`** is the only bridge from Prisma rows to engine types. Load with `include: courseInclude`, then call `coursesFromDb`. Rules that span several rows (link kinds, plan/term match) are checked by the engine; per-row ranges are enforced by CHECK constraints added by hand to the init migration.
+- **`from-db.ts`** is the only bridge from Prisma rows to engine types. Load with `include: courseInclude`, then call `coursesFromDb`. Per-row ranges are enforced by CHECK constraints, added by hand to the init migration. **Rules that span several rows are not enforced by the database or the engine.** Data-access code must enforce them when writing:
+  - a `SectionLink` joins a LECTURE and a LAB of the same course
+  - a plan entry's course is in the plan's term
+  - chosen sections belong to the entry's course
+  - `Course.universityId` matches its term's university
+
+  When checking a plan, load courses with `where: { termId: plan.termId, ownerId: plan.ownerId }`. The engine silently drops links and ids it can't match.
 - **Ownership is "private now, shared-ready":**
   - Each course belongs to one student (`ownerId`), currently a cookie-identified guest `User`.
   - A null `ownerId` on `University` or `Course` is reserved for future shared catalogs.

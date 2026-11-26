@@ -95,6 +95,50 @@ describe("findExamConflicts", () => {
     expect(findExamConflicts([lec, lb])).toEqual([]);
   });
 
+  it("lets a timed exam absorb the same exam left without a time on the lab (one OVERLAP)", () => {
+    const lec = lecture("A1", "A", { exams: [exam("FINAL", "2027-03-20", "09:00", "12:00")] });
+    const lb = lab("A2", "A", { exams: [exam("FINAL", "2027-03-20")] });
+    const other = sec("B1", "B", [exam("FINAL", "2027-03-20", "10:00", "11:00")]);
+    expect(findExamConflicts([lec, lb, other]).map((c) => c.kind)).toEqual(["OVERLAP"]);
+  });
+
+  it("reports no clash when the timed copy is clear and the lab copy has no time", () => {
+    const lec = lecture("A1", "A", { exams: [exam("FINAL", "2027-03-20", "09:00", "12:00")] });
+    const lb = lab("A2", "A", { exams: [exam("FINAL", "2027-03-20")] });
+    const other = sec("B1", "B", [exam("FINAL", "2027-03-20", "13:00", "16:00")]);
+    expect(findExamConflicts([lec, lb, other])).toEqual([]);
+  });
+
+  it("reports one possible clash per course pair and date, however many untimed copies exist", () => {
+    const partial: Exam = { kind: "FINAL", date: "2027-03-20", startMinute: 780, endMinute: null, room: null };
+    const lec = lecture("A1", "A", { exams: [exam("FINAL", "2027-03-20")] });
+    const lb = lab("A2", "A", { exams: [partial] });
+    const other = sec("B1", "B", [exam("FINAL", "2027-03-20")]);
+    expect(findExamConflicts([lec, lb, other])).toEqual([
+      {
+        kind: "TIME_UNKNOWN",
+        date: "2027-03-20",
+        a: { courseId: "A", examKind: "FINAL" },
+        b: { courseId: "B", examKind: "FINAL" },
+        overlap: null,
+      },
+    ]);
+  });
+
+  it("drops the possible clash for a course pair and date that already has a confirmed one", () => {
+    const a = sec("A1", "A", [exam("MIDTERM", "2027-03-20", "09:00", "12:00"), exam("FINAL", "2027-03-20")]);
+    const b = sec("B1", "B", [exam("FINAL", "2027-03-20", "10:00", "11:00")]);
+    expect(findExamConflicts([a, b]).map((c) => c.kind)).toEqual(["OVERLAP"]);
+  });
+
+  it("keeps the same possible clash whatever order the exams are listed in", () => {
+    const b = sec("B1", "B", [exam("FINAL", "2027-03-20")]);
+    const one = sec("A1", "A", [exam("MIDTERM", "2027-03-20"), exam("FINAL", "2027-03-20")]);
+    const two = sec("A1", "A", [exam("FINAL", "2027-03-20"), exam("MIDTERM", "2027-03-20")]);
+    expect(findExamConflicts([two, b])).toEqual(findExamConflicts([one, b]));
+    expect(findExamConflicts([one, b])).toHaveLength(1);
+  });
+
   it("ignores sections with no exams", () => {
     const a = sec("A1", "A", [exam("FINAL", "2027-03-20", "09:00", "12:00")]);
     expect(findExamConflicts([a, sec("B1", "B", [])])).toEqual([]);

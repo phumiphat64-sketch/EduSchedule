@@ -62,16 +62,41 @@ const timeOf = (exam: Exam): MinuteRange | null =>
     ? null
     : { startMinute: exam.startMinute, endMinute: exam.endMinute };
 
-/** Each course's distinct exams: a Lecture and Lab carrying the same exam count once. */
+/**
+ * Each course's distinct exams: a Lecture and Lab carrying the same exam count once.
+ * Copies of one exam (same course, kind and date) with no full time are the same exam whose
+ * time was not entered there: a timed copy absorbs them, otherwise they collapse into one.
+ */
 function distinctCourseExams(sections: Section[]): CourseExam[] {
-  const seen = new Map<string, CourseExam>();
+  const timed = new Map<string, CourseExam>();
+  const untimed = new Map<string, CourseExam>();
   for (const s of uniqueById(sections)) {
     for (const exam of s.exams) {
-      const key = [s.courseId, exam.kind, exam.date, exam.startMinute, exam.endMinute].join("|");
-      if (!seen.has(key)) seen.set(key, { courseId: s.courseId, exam });
+      const examKey = [s.courseId, exam.kind, exam.date].join("|");
+      if (timeOf(exam) === null) {
+        if (!untimed.has(examKey)) untimed.set(examKey, { courseId: s.courseId, exam });
+      } else {
+        const key = [examKey, exam.startMinute, exam.endMinute].join("|");
+        if (!timed.has(key)) timed.set(key, { courseId: s.courseId, exam });
+      }
     }
   }
-  return [...seen.values()];
+  const timedExamKeys = new Set([...timed.values()].map((e) => [e.courseId, e.exam.kind, e.exam.date].join("|")));
+  return [...timed.values(), ...[...untimed].filter(([key]) => !timedExamKeys.has(key)).map(([, e]) => e)];
+}
+
+/** One possible clash per course pair and date, and none where a confirmed clash already exists. */
+function collapseUnknown(conflicts: ExamConflict[]): ExamConflict[] {
+  const pairKey = (c: ExamConflict) => [c.date, c.a.courseId, c.b.courseId].join("|");
+  const confirmed = new Set(conflicts.filter((c) => c.kind === "OVERLAP").map(pairKey));
+  const unknownSeen = new Set<string>();
+  return conflicts.filter((c) => {
+    if (c.kind === "OVERLAP") return true;
+    const key = pairKey(c);
+    if (confirmed.has(key) || unknownSeen.has(key)) return false;
+    unknownSeen.add(key);
+    return true;
+  });
 }
 
 /**
@@ -105,14 +130,17 @@ export function findExamConflicts(sections: Section[]): ExamConflict[] {
     }
   }
 
-  return conflicts.sort(
-    (p, q) =>
-      compareText(p.date, q.date) ||
-      compareText(p.a.courseId, q.a.courseId) ||
-      compareText(p.b.courseId, q.b.courseId) ||
-      compareText(p.a.examKind, q.a.examKind) ||
-      compareText(p.b.examKind, q.b.examKind) ||
-      (p.overlap?.startMinute ?? -1) - (q.overlap?.startMinute ?? -1) ||
-      (p.overlap?.endMinute ?? -1) - (q.overlap?.endMinute ?? -1),
+  // Sort before collapsing so the possible clash that survives does not depend on input order.
+  return collapseUnknown(
+    conflicts.sort(
+      (p, q) =>
+        compareText(p.date, q.date) ||
+        compareText(p.a.courseId, q.a.courseId) ||
+        compareText(p.b.courseId, q.b.courseId) ||
+        compareText(p.a.examKind, q.a.examKind) ||
+        compareText(p.b.examKind, q.b.examKind) ||
+        (p.overlap?.startMinute ?? -1) - (q.overlap?.startMinute ?? -1) ||
+        (p.overlap?.endMinute ?? -1) - (q.overlap?.endMinute ?? -1),
+    ),
   );
 }

@@ -107,6 +107,15 @@ describe("checkPlan", () => {
     expect(result.examConflicts).toEqual([]);
   });
 
+  it("ignores a leftover lab whose lecture was removed", () => {
+    // E-B3 (Tue 13–16) would clash with M-2, but EE201 has no main section any more.
+    const result = checkPlan(courses, [pick("MATH101", "M-2"), pick("EE201", null, "E-B3")]);
+    expect(result.selections[1]).toEqual(pick("EE201", null));
+    expect(result.pending).toEqual([{ courseId: "EE201", code: "SECTION_NOT_CHOSEN" }]);
+    expect(result.errors).toEqual([]);
+    expect(result.classConflicts).toEqual([]);
+  });
+
   it("reports exactly one class clash and one exam clash in a mixed NONE/LINKED/ANY plan", () => {
     // M-1 Mon 09–12 vs E-L2 Mon 10–11 → class clash.
     // M-1 midterm 12-15 09–12 vs P-L1 midterm 12-15 11–13 → exam clash.

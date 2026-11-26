@@ -83,6 +83,10 @@ describe("resolveSelection", () => {
     expect(resolveSelection(anySingleLab, pick("ANY1", "S-L1"))).toEqual(pick("ANY1", "S-L1", "S-B1"));
   });
 
+  it("drops a leftover lab when no main section is chosen", () => {
+    expect(resolveSelection(linked, pick("LINK", null, "K-B1"))).toEqual(pick("LINK", null));
+  });
+
   it("leaves standalone and unchosen selections unchanged", () => {
     expect(resolveSelection(standalone, pick("NONE1", "N-L1"))).toEqual(pick("NONE1", "N-L1"));
     expect(resolveSelection(linked, pick("LINK", null))).toEqual(pick("LINK", null));

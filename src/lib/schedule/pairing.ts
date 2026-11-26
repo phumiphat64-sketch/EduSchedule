@@ -36,9 +36,15 @@ export function allowedLabs(course: Course, lectureId: string): Section[] {
   }
 }
 
-/** Auto-binds the lab when exactly one is allowed and none is chosen. Never overrides a choice. */
+/**
+ * Auto-binds the lab when exactly one is allowed and none is chosen. Never overrides a chosen lab.
+ * A lab left over after its main section was cleared is dropped: it belongs to no lecture.
+ */
 export function resolveSelection(course: Course, selection: Selection): Selection {
-  if (selection.mainSectionId === null || selection.labSectionId !== null) return selection;
+  if (selection.mainSectionId === null) {
+    return selection.labSectionId === null ? selection : { ...selection, labSectionId: null };
+  }
+  if (selection.labSectionId !== null) return selection;
   const labs = allowedLabs(course, selection.mainSectionId);
   return labs.length === 1 ? { ...selection, labSectionId: labs[0].id } : selection;
 }

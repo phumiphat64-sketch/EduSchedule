@@ -38,12 +38,14 @@ enum ExamKind {
 }
 
 model User {
-  id           String       @id @default(cuid())
-  kind         UserKind     @default(GUEST)
-  createdAt    DateTime     @default(now())
-  universities University[]
-  courses      Course[]
-  plans        Plan[]
+  id             String       @id @default(cuid())
+  kind           UserKind     @default(GUEST)
+  /// SHA-256 (hex) of the guest's cookie token. The raw token is never stored.
+  guestTokenHash String?      @unique
+  createdAt      DateTime     @default(now())
+  universities   University[]
+  courses        Course[]
+  plans          Plan[]
 }
 
 model University {
@@ -88,21 +90,21 @@ model Term {
 }
 
 model Course {
-  id           String     @id @default(cuid())
+  id           String      @id @default(cuid())
   ownerId      String?
-  owner        User?      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner        User?       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   universityId String
-  university   University @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  university   University  @relation(fields: [universityId], references: [id], onDelete: Cascade)
   termId       String
-  term         Term       @relation(fields: [termId], references: [id], onDelete: Cascade)
+  term         Term        @relation(fields: [termId], references: [id], onDelete: Cascade)
   /// Text, keeps leading zeros.
   code         String
   nameTh       String
   nameEn       String?
-  credits      Decimal    @db.Decimal(4, 1)
+  credits      Decimal     @db.Decimal(4, 1)
   /// e.g. "3(2-2-5)".
   creditNote   String?
-  labPairing   LabPairing @default(NONE)
+  labPairing   LabPairing  @default(NONE)
   sections     Section[]
   planEntries  PlanEntry[]
 
@@ -174,16 +176,18 @@ model SectionLink {
 }
 
 model Plan {
-  id        String      @id @default(cuid())
-  ownerId   String
-  owner     User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  termId    String
-  term      Term        @relation(fields: [termId], references: [id], onDelete: Cascade)
-  name      String
-  position  Int
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
-  entries   PlanEntry[]
+  id         String      @id @default(cuid())
+  ownerId    String
+  owner      User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  termId     String
+  term       Term        @relation(fields: [termId], references: [id], onDelete: Cascade)
+  name       String
+  position   Int
+  /// Random URL-safe token for a read-only share link; null = not shared.
+  shareToken String?     @unique
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  entries    PlanEntry[]
 
   @@unique([ownerId, termId, name])
 }

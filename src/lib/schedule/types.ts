@@ -3,7 +3,7 @@
  * Times are integer minutes since midnight, wall-clock at the university (never timezone-converted).
  */
 
-export type Result<T, E extends string> = { ok: true; value: T } | { ok: false; error: E };
+export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
 
 /** ISO numbering: 1 = Monday (จันทร์) … 7 = Sunday (อาทิตย์). */
 export type DayOfWeek = 1 | 2 | 3 | 4 | 5 | 6 | 7;

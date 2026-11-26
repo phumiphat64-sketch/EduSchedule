@@ -91,8 +91,27 @@ describe("coursesFromDb", () => {
     expect(lab.linkedLabIds).toEqual([]);
   });
 
-  it("keeps the stored minutes of a meeting entered as periods", () => {
-    expect(lec.meetings).toEqual([{ dayOfWeek: 1, startMinute: 480, endMinute: 650, room: "อาคาร 81-405" }]);
+  it("keeps the stored minutes and the period source of a meeting entered as periods", () => {
+    expect(lec.meetings).toEqual([
+      {
+        dayOfWeek: 1,
+        startMinute: 480,
+        endMinute: 650,
+        room: "อาคาร 81-405",
+        timeSource: "PERIOD",
+        periodStart: 1,
+        periodEnd: 3,
+      },
+    ]);
+  });
+
+  it("carries display fields: credits as a number, credit note, English name, instructor", () => {
+    expect([course.credits, course.creditNote, course.nameEn]).toEqual([3, "3(2-2-5)", null]);
+    expect([lec.instructor, lab.instructor]).toEqual([null, "อ.สมชาย"]);
+  });
+
+  it("produces JSON-safe data (survives a JSON round trip unchanged)", () => {
+    expect(JSON.parse(JSON.stringify(course))).toEqual(course);
   });
 
   it("maps exam dates to YYYY-MM-DD with no timezone shift", () => {

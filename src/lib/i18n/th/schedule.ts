@@ -3,8 +3,29 @@ import type {
   ExamConflictKind,
   ExamKind,
   PendingCode,
+  SectionKind,
   SelectionErrorCode,
 } from "@/lib/schedule";
+
+/**
+ * Standard Thai university terms. Use these everywhere so the UI never mixes
+ * "หมู่ Lab", "หมู่ปฏิบัติการ" and "Lab" for the same thing.
+ */
+export const TERMS_TH = {
+  section: "หมู่เรียน (Sec)",
+  lecture: "บรรยาย (Lecture)",
+  lab: "ปฏิบัติการ (Lab)",
+  credits: "หน่วยกิต",
+  courseCode: "รหัสวิชา",
+  courseName: "ชื่อวิชา",
+  instructor: "อาจารย์ผู้สอน",
+  room: "ห้องเรียน/อาคาร",
+} as const;
+
+export const SECTION_KIND_TH: Record<SectionKind, string> = {
+  LECTURE: TERMS_TH.lecture,
+  LAB: TERMS_TH.lab,
+};
 
 /** ISO numbering: 1 = Monday. */
 export const DAY_NAMES_TH: Record<DayOfWeek, string> = {
@@ -17,22 +38,36 @@ export const DAY_NAMES_TH: Record<DayOfWeek, string> = {
   7: "อาทิตย์",
 };
 
+/** Standard Thai day abbreviations, for narrow timetable columns. */
+export const DAY_SHORT_TH: Record<DayOfWeek, string> = {
+  1: "จ.",
+  2: "อ.",
+  3: "พ.",
+  4: "พฤ.",
+  5: "ศ.",
+  6: "ส.",
+  7: "อา.",
+};
+
 export const EXAM_KIND_TH: Record<ExamKind, string> = {
   MIDTERM: "สอบกลางภาค",
   FINAL: "สอบปลายภาค",
 };
 
 export const SELECTION_MESSAGES_TH: Record<SelectionErrorCode | PendingCode, string> = {
-  UNKNOWN_COURSE: "ไม่พบรายวิชานี้ในภาคเรียนนี้แล้ว ลองลบออกจากแผนแล้วเพิ่มใหม่",
-  UNKNOWN_SECTION: "ไม่พบหมู่เรียนที่เลือก อาจถูกลบหรือแก้ไขไปแล้ว",
-  LAB_REQUIRED: "วิชานี้ต้องเลือกหมู่ปฏิบัติการ (Lab) คู่กับหมู่บรรยายด้วย",
-  LAB_NOT_ALLOWED: "หมู่ Lab นี้ลงคู่กับหมู่บรรยายที่เลือกไม่ได้ เลือกหมู่ Lab ที่จับคู่ไว้แทน",
-  LAB_NOT_EXPECTED: "วิชานี้ไม่มีหมู่ Lab แยก เลือกเพียงหมู่เรียนเดียวก็พอ",
-  NO_LAB_FOR_LECTURE: "หมู่บรรยายนี้ยังไม่มีหมู่ Lab ที่ลงคู่กันได้ ตรวจสอบข้อมูลรายวิชาอีกครั้ง",
-  WRONG_SECTION_KIND: "เลือกประเภทหมู่เรียนไม่ถูกต้อง ช่องบรรยายต้องเป็นหมู่บรรยาย และช่อง Lab ต้องเป็นหมู่ Lab",
-  SECTION_NOT_CHOSEN: "ยังไม่ได้เลือกหมู่เรียน",
-  LAB_NOT_CHOSEN: "ยังไม่ได้เลือกหมู่ Lab",
+  UNKNOWN_COURSE: "ไม่พบรายวิชานี้ในภาคเรียนนี้แล้ว ลบออกจากแผนได้เลย",
+  DUPLICATE_COURSE: "เพิ่มวิชานี้ในแผนซ้ำ เลือกได้วิชาละหนึ่งหมู่เรียน (Sec)",
+  UNKNOWN_SECTION: "ไม่พบหมู่เรียน (Sec) ที่เลือก อาจถูกลบหรือแก้ไขไปแล้ว",
+  LAB_REQUIRED: "วิชานี้ต้องเลือกปฏิบัติการ (Lab) คู่กับบรรยายด้วย",
+  LAB_NOT_ALLOWED: "ปฏิบัติการ (Lab) นี้ลงคู่กับบรรยายที่เลือกไม่ได้ เลือกปฏิบัติการ (Lab) ที่ลงคู่กันได้แทน",
+  LAB_NOT_EXPECTED: "วิชานี้ไม่มีปฏิบัติการ (Lab) แยก เลือกหมู่เรียน (Sec) เดียวก็พอ",
+  NO_LAB_FOR_LECTURE: "บรรยายนี้ยังไม่มีปฏิบัติการ (Lab) ที่ลงคู่กันได้ ตรวจสอบข้อมูลรายวิชาอีกครั้ง",
+  WRONG_SECTION_KIND: "เลือกประเภทผิด ช่องบรรยายต้องเป็นบรรยาย และช่องปฏิบัติการ (Lab) ต้องเป็นปฏิบัติการ (Lab)",
+  SECTION_NOT_CHOSEN: "ยังไม่ได้เลือกหมู่เรียน (Sec)",
+  LAB_NOT_CHOSEN: "ยังไม่ได้เลือกปฏิบัติการ (Lab)",
 };
+
+export const CLASS_CONFLICT_MESSAGE_TH = "เวลาเรียนชนกัน";
 
 export const EXAM_CONFLICT_MESSAGES_TH: Record<ExamConflictKind, string> = {
   OVERLAP: "เวลาสอบชนกัน",

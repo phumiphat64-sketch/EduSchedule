@@ -44,6 +44,33 @@ describe("parseClockRange", () => {
   });
 });
 
+describe("Thai time formats", () => {
+  it.each([
+    ["09.00 น.", 540],
+    ["9.00น.", 540],
+    ["13.30 น", 810],
+  ])("parses %j with the น. suffix", (text, minutes) => {
+    expect(parseClock(text)).toEqual({ ok: true, value: minutes });
+  });
+
+  it.each([
+    "09.00-12.00 น.",
+    "09.00 ถึง 12.00",
+    "09.00 ถึง 12.00 น.",
+    "9.00 น. - 12.00 น.",
+    "09:00 – 12:00น.",
+    "09.00น.ถึง12.00น.",
+  ])("parses the Thai range %j as 09:00–12:00", (text) => {
+    expect(parseClockRange(text)).toEqual({ ok: true, value: range(540, 720) });
+  });
+
+  it("still rejects junk around a Thai suffix", () => {
+    expect(parseClock("09.00 นาที")).toEqual({ ok: false, error: "INVALID_TIME" });
+    expect(parseClockRange("09.00 ถึง")).toEqual({ ok: false, error: "INVALID_TIME" });
+    expect(parseClockRange("12.00 ถึง 09.00 น.")).toEqual({ ok: false, error: "INVALID_RANGE" });
+  });
+});
+
 describe("formatMinute", () => {
   it.each([
     [0, "00:00"],

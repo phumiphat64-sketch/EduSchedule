@@ -107,6 +107,19 @@ describe("checkPlan", () => {
     expect(result.examConflicts).toEqual([]);
   });
 
+  it("rejects a second selection for the same course and leaves it out of clash checks", () => {
+    // M-1 (Mon 09–12) and M-2 (Tue 13–16) are two sections of one course; only the first counts.
+    const result = checkPlan(courses, [
+      pick("MATH101", "M-2"),
+      pick("EE201", "E-L2"),
+      pick("MATH101", "M-1"),
+    ]);
+    expect(result.errors).toEqual([{ courseId: "MATH101", code: "DUPLICATE_COURSE" }]);
+    // E-B3 (Tue 13–16) clashes with M-2 only; the duplicate M-1 would add a Mon clash with E-L2.
+    expect(result.classConflicts.map((c) => [c.a.sectionId, c.b.sectionId])).toEqual([["E-B3", "M-2"]]);
+    expect(result.selections).toHaveLength(3);
+  });
+
   it("ignores a leftover lab whose lecture was removed", () => {
     // E-B3 (Tue 13–16) would clash with M-2, but EE201 has no main section any more.
     const result = checkPlan(courses, [pick("MATH101", "M-2"), pick("EE201", null, "E-B3")]);

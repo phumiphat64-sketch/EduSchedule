@@ -2,10 +2,15 @@ import type { MinuteRange, Result } from "./types";
 
 export type TimeError = "INVALID_TIME" | "INVALID_RANGE";
 
-const CLOCK = /^(\d{1,2})[:.](\d{2})$/;
-const RANGE_SEPARATOR = /\s*[-–—]\s*/;
+/** `HH:MM` or `HH.MM`, optionally followed by the Thai "น." / "น" (นาฬิกา) suffix. */
+const CLOCK = /^(\d{1,2})[:.](\d{2})\s*(?:น\.?)?$/;
+/** A dash, en dash, em dash or the Thai word "ถึง" ("to"). */
+const RANGE_SEPARATOR = /\s*(?:[-–—]|ถึง)\s*/;
 
-/** Parses `HH:MM`, `H:MM`, `HH.MM` or `H.MM` (Thai timetables often use a dot). `24:00` is 1440. */
+/**
+ * Parses `HH:MM`, `H:MM`, `HH.MM` or `H.MM` (Thai timetables often use a dot), with an optional
+ * `น.` suffix. `24:00` is 1440.
+ */
 export function parseClock(text: string): Result<number, "INVALID_TIME"> {
   const match = CLOCK.exec(text.trim());
   if (!match) return { ok: false, error: "INVALID_TIME" };
@@ -17,7 +22,7 @@ export function parseClock(text: string): Result<number, "INVALID_TIME"> {
   return { ok: true, value: hours * 60 + minutes };
 }
 
-/** Parses `09:00-12:00`, also with spaces, an en dash or an em dash. */
+/** Parses `09:00-12:00`, `09.00-12.00 น.`, `09.00 ถึง 12.00`, with spaces, en or em dashes. */
 export function parseClockRange(text: string): Result<MinuteRange, TimeError> {
   const parts = text.trim().split(RANGE_SEPARATOR);
   if (parts.length !== 2) return { ok: false, error: "INVALID_TIME" };

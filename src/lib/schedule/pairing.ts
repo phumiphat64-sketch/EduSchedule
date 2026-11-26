@@ -2,6 +2,7 @@ import type { Course, Section, Selection } from "./types";
 
 export type SelectionErrorCode =
   | "UNKNOWN_COURSE"
+  | "DUPLICATE_COURSE"
   | "UNKNOWN_SECTION"
   | "LAB_REQUIRED"
   | "LAB_NOT_ALLOWED"

@@ -25,8 +25,16 @@ export function checkPlan(courses: Course[], selections: Selection[]): PlanCheck
   const byId = new Map(courses.map((c) => [c.id, c]));
   const result: PlanCheck = { selections: [], errors: [], pending: [], classConflicts: [], examConflicts: [] };
   const chosen: Section[] = [];
+  const seen = new Set<string>();
 
   for (const selection of selections) {
+    // One entry per course: a second one is an error and is left out of clash checks.
+    if (seen.has(selection.courseId)) {
+      result.selections.push(selection);
+      result.errors.push({ courseId: selection.courseId, code: "DUPLICATE_COURSE" });
+      continue;
+    }
+    seen.add(selection.courseId);
     const course = byId.get(selection.courseId);
     if (!course) {
       result.selections.push(selection);

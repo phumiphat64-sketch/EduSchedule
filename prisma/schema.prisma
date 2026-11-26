@@ -1,0 +1,204 @@
+// EduSchedule schema. Design: docs/superpowers/specs/2026-11-26-foundation-design.md
+// Ownership is "private now, shared-ready": a null ownerId on University/Course is reserved
+// for future shared catalogs. Times are minutes since midnight; no timezone-bearing DateTime.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserKind {
+  GUEST
+  REGISTERED
+}
+
+enum LabPairing {
+  NONE
+  LINKED
+  ANY
+}
+
+enum SectionKind {
+  LECTURE
+  LAB
+}
+
+enum TimeSource {
+  CLOCK
+  PERIOD
+}
+
+enum ExamKind {
+  MIDTERM
+  FINAL
+}
+
+model User {
+  id           String       @id @default(cuid())
+  kind         UserKind     @default(GUEST)
+  createdAt    DateTime     @default(now())
+  universities University[]
+  courses      Course[]
+  plans        Plan[]
+}
+
+model University {
+  id        String   @id @default(cuid())
+  ownerId   String?
+  owner     User?    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String
+  shortName String?
+  createdAt DateTime @default(now())
+  periods   Period[]
+  terms     Term[]
+  courses   Course[]
+
+  @@index([ownerId])
+}
+
+model Period {
+  id           String     @id @default(cuid())
+  universityId String
+  university   University @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  number       Int
+  startMinute  Int
+  endMinute    Int
+
+  @@unique([universityId, number])
+}
+
+model Term {
+  id           String     @id @default(cuid())
+  universityId String
+  university   University @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  /// As the university writes it, e.g. 2569.
+  academicYear Int
+  /// e.g. "1", "2", "S" (summer).
+  semester     String
+  /// Display string, e.g. "ภาคเรียนที่ 1/2569".
+  label        String
+  courses      Course[]
+  plans        Plan[]
+
+  @@unique([universityId, academicYear, semester])
+}
+
+model Course {
+  id           String     @id @default(cuid())
+  ownerId      String?
+  owner        User?      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  universityId String
+  university   University @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  termId       String
+  term         Term       @relation(fields: [termId], references: [id], onDelete: Cascade)
+  /// Text, keeps leading zeros.
+  code         String
+  nameTh       String
+  nameEn       String?
+  credits      Decimal    @db.Decimal(4, 1)
+  /// e.g. "3(2-2-5)".
+  creditNote   String?
+  labPairing   LabPairing @default(NONE)
+  sections     Section[]
+  planEntries  PlanEntry[]
+
+  @@unique([ownerId, termId, code])
+  @@index([termId])
+}
+
+model Section {
+  id           String        @id @default(cuid())
+  courseId     String
+  course       Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  kind         SectionKind
+  /// Text, e.g. "1", "01", "800".
+  number       String
+  instructor   String?
+  note         String?
+  meetings     Meeting[]
+  exams        Exam[]
+  /// As a LECTURE: the labs it may be taken with.
+  labLinks     SectionLink[] @relation("LectureLinks")
+  /// As a LAB: the lectures it is linked to.
+  lectureLinks SectionLink[] @relation("LabLinks")
+  mainOf       PlanEntry[]   @relation("MainSection")
+  labOf        PlanEntry[]   @relation("LabSection")
+
+  @@unique([courseId, kind, number])
+}
+
+/// A weekly class slot. 0..n per section; zero means TBA or online.
+model Meeting {
+  id          String     @id @default(cuid())
+  sectionId   String
+  section     Section    @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  /// ISO: 1 = Monday … 7 = Sunday.
+  dayOfWeek   Int
+  startMinute Int
+  endMinute   Int
+  timeSource  TimeSource
+  /// Present exactly when timeSource = PERIOD (CHECK constraint in migration).
+  periodStart Int?
+  periodEnd   Int?
+  room        String?
+
+  @@index([sectionId])
+}
+
+model Exam {
+  id          String   @id @default(cuid())
+  sectionId   String
+  section     Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  kind        ExamKind
+  date        DateTime @db.Date
+  /// Null while TBA.
+  startMinute Int?
+  endMinute   Int?
+  room        String?
+
+  @@unique([sectionId, kind])
+}
+
+model SectionLink {
+  lectureId String
+  lecture   Section @relation("LectureLinks", fields: [lectureId], references: [id], onDelete: Cascade)
+  labId     String
+  lab       Section @relation("LabLinks", fields: [labId], references: [id], onDelete: Cascade)
+
+  @@id([lectureId, labId])
+  @@index([labId])
+}
+
+model Plan {
+  id        String      @id @default(cuid())
+  ownerId   String
+  owner     User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  termId    String
+  term      Term        @relation(fields: [termId], references: [id], onDelete: Cascade)
+  name      String
+  position  Int
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  entries   PlanEntry[]
+
+  @@unique([ownerId, termId, name])
+}
+
+model PlanEntry {
+  id            String   @id @default(cuid())
+  planId        String
+  plan          Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  courseId      String
+  course        Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  /// Null = course added, section not chosen yet.
+  mainSectionId String?
+  mainSection   Section? @relation("MainSection", fields: [mainSectionId], references: [id], onDelete: SetNull)
+  labSectionId  String?
+  labSection    Section? @relation("LabSection", fields: [labSectionId], references: [id], onDelete: SetNull)
+
+  @@unique([planId, courseId])
+}

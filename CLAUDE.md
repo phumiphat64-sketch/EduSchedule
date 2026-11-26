@@ -2,9 +2,43 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Project status
+## Commands
 
-EduSchedule has no application code yet: no package manifest, build system, tests, or git repository. The directory holds only agent tooling. When the app is scaffolded, add its build, lint, test and single-test commands and its architecture overview here.
+```bash
+docker compose up -d db        # Postgres 17 on :5432 (copy .env.example to .env first)
+npx prisma migrate dev         # apply migrations + regenerate client (src/generated/prisma, gitignored)
+npx prisma db seed             # adds a NEW guest user with Thai mock data: แผน A (1 class + 1 exam clash), แผน B (none)
+npm run dev                    # Next.js dev server
+
+npm test                                  # unit tests (Vitest, no DB needed)
+npx vitest run src/lib/schedule/time.test.ts   # one file
+npx vitest run -t "back-to-back"          # tests matching a name
+npm run test:integration       # *.int.test.ts against TEST_DATABASE_URL (migrates, then truncates it)
+npm run typecheck              # next typegen && tsc --noEmit
+npm run lint
+npm run build
+```
+
+Environment notes:
+- Vitest is pinned to 4.1. This machine's Windows Application Control policy blocks rolldown's unsigned native binary, which Vitest 5 loads at startup.
+- npm 12 blocks package install scripts by default (`npm install-scripts ls`). Nothing currently needs them.
+- `prisma init` and similar CLIs may try to install agent skills into `.agents/` and `.claude/skills/`. Don't commit those without asking.
+
+## Architecture
+
+- **Scheduling engine (`src/lib/schedule/`)** is pure TypeScript. It must not import Prisma, React or Next; `purity.test.ts` enforces this. It runs in the browser for live checks on unsaved drafts and on the server to re-check before saving. `checkPlan(courses, selections)` is the single entry point a screen calls on every change. It returns resolved selections (a single allowed Lab is auto-bound), `errors`, `pending` (unfinished drafts, never shown as errors), `classConflicts` and `examConflicts`.
+- **Conflict rules:**
+  - Overlap is strict, `startA < endB && startB < endA`, so back-to-back slots don't conflict.
+  - Class conflicts are grouped per section pair, with every overlapping slot listed.
+  - Exam conflicts are per course pair and date. Identical exams on a course's Lecture and Lab count once. A missing time on the same date gives `TIME_UNKNOWN`.
+- **Time:** stored as minutes since midnight. Meetings also keep their source: `CLOCK`, or `PERIOD` plus `periodStart`/`periodEnd`. Minutes are computed from the university's `Period` table at save time. Exam dates are `@db.Date` and become `YYYY-MM-DD` strings in the engine. Nothing is ever timezone-converted.
+- **`from-db.ts`** is the only bridge from Prisma rows to engine types. Load with `include: courseInclude`, then call `coursesFromDb`. Rules that span several rows (link kinds, plan/term match) are checked by the engine; per-row ranges are enforced by CHECK constraints added by hand to the init migration.
+- **Ownership is "private now, shared-ready":**
+  - Each course belongs to one student (`ownerId`), currently a cookie-identified guest `User`.
+  - A null `ownerId` on `University` or `Course` is reserved for future shared catalogs.
+  - Plans (`แผน A`, `แผน B`) belong to the user and term. Switching between them happens by route.
+- **Codes and copy:** engine codes are stable English strings. All Thai copy lives in `src/lib/i18n/th/`.
+- **Design and plans:** see `docs/superpowers/specs/` and `docs/superpowers/plans/`. Product context is in `PRODUCT.md`.
 
 ## Agent tooling in this repo
 

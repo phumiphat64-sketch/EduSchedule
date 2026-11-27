@@ -48,8 +48,7 @@ Phase 3 is done. The Impeccable finish reviewer's verdict on round 4 is `ship`, 
 - **Every screen:** all seven days, Sunday first, and 08:00–21:00 at least (`visibleDays`, `hourRange` in `src/lib/timetable.ts`).
 - **Day-name cells:** Thai day tints (`--day-*` in `globals.css`), recorded as an exception in DESIGN.md.
 - **Phones keep the vertical grid** (the user's choice).
-- **Open, waiting on the user:**
-  - The phone day chips now wrap, leaving "ส." alone on a second row (`planner.tsx:298`, and the share view's chip row).
-  - At 390px, 7-day phone week columns are about 43px, so blocks are strips with no course code.
-- **Verified:** the finish reviewer resolved the wide-grid findings. 198 unit tests, 29 integration tests, typecheck, lint and build all pass.
+- **Phone day chips:** all seven fit one row (`grid-cols-7`, 44px or more down to 360px). The week/day toggle moved onto the plan title line, in both the planner and the share view.
+- **Kept by user decision:** at 390px, 7-day phone week columns are about 43px, so blocks are strips with no course code.
+- **Verified:** finish review verdict `ship`. 198 unit tests, 29 integration tests, typecheck, lint and build all pass.
 - The "Blocked: Vitest" section above is resolved: the Application Control policy now allows the rolldown binary.

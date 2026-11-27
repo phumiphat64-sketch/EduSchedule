@@ -39,7 +39,20 @@ export function SharedTimetable({ plan }: { plan: SharedPlan }) {
 
       <main className="mx-auto max-w-[1180px] space-y-5 px-4 pt-4 pb-12 lg:px-6">
         <div className="flex flex-wrap items-end gap-x-6 gap-y-2 border-b-2 border-rule-strong pb-2.5">
-          <h1 className="text-[22px] leading-tight font-bold">ตารางเรียน {plan.planName}</h1>
+          {/* Phone: the week switch rides on the title line, so all seven day chips fit one row. */}
+          <div className="flex items-start gap-3 max-lg:w-full">
+            <h1 className="min-w-0 text-[22px] leading-tight font-bold max-lg:flex-1">ตารางเรียน {plan.planName}</h1>
+            <button
+              type="button"
+              aria-pressed={view === "week"}
+              onClick={() => setView("week")}
+              aria-label="ดูทั้งสัปดาห์"
+              title="ดูทั้งสัปดาห์"
+              className={cn("press flex min-h-11 w-11 shrink-0 items-center justify-center rounded-[4px] border lg:hidden", view === "week" ? "border-navy bg-navy text-white" : "border-input bg-sheet")}
+            >
+              <CalendarDays className="size-5" aria-hidden />
+            </button>
+          </div>
           <span className="tabular text-ink-soft">
             {formatCredits(creditTotal(courses, plan.entries))} {TERMS_TH.credits} · {courses.length} วิชา
           </span>
@@ -48,7 +61,7 @@ export function SharedTimetable({ plan }: { plan: SharedPlan }) {
           </span>
         </div>
 
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1 lg:hidden" role="group" aria-label="เลือกวัน">
+        <div className="grid grid-cols-7 gap-1 max-[374px]:gap-0.5 lg:hidden" role="group" aria-label="เลือกวัน">
           {timetable.days.map((d) => (
             <button
               key={d}
@@ -63,16 +76,6 @@ export function SharedTimetable({ plan }: { plan: SharedPlan }) {
               {DAY_SHORT_TH[d]}
             </button>
           ))}
-          <button
-            type="button"
-            aria-pressed={view === "week"}
-            onClick={() => setView("week")}
-            aria-label="ดูทั้งสัปดาห์"
-            title="ดูทั้งสัปดาห์"
-            className={cn("press flex min-h-11 min-w-0 items-center justify-center rounded-[4px] border", view === "week" ? "border-navy bg-navy text-white" : "border-input bg-sheet")}
-          >
-            <CalendarDays className="size-5" aria-hidden />
-          </button>
         </div>
 
         <TimetableGrid

@@ -278,7 +278,20 @@ export function Planner({ workspace }: { workspace: Workspace }) {
         <main id="plan-panel" role="tabpanel" aria-labelledby={`plan-tab-${active.id}`} className="relative min-h-0 overflow-y-auto overscroll-contain">
           <div className="mx-auto max-w-[1180px] space-y-5 px-4 pt-4 pb-28 lg:px-6 lg:pb-10">
             <div className="flex flex-wrap items-end gap-x-6 gap-y-3 border-b-2 border-rule-strong pb-2.5">
-              <h1 className="text-[22px] leading-tight font-bold">ตารางเรียน {active.name}</h1>
+              {/* Phone: the week switch rides on the title line, so all seven day chips fit one row. */}
+              <div className="flex items-start gap-3 max-lg:w-full">
+                <h1 className="min-w-0 text-[22px] leading-tight font-bold max-lg:flex-1">ตารางเรียน {active.name}</h1>
+                <button
+                  type="button"
+                  aria-pressed={view === "week"}
+                  onClick={() => setView(view === "week" ? "day" : "week")}
+                  aria-label="ดูทั้งสัปดาห์"
+                  title="ดูทั้งสัปดาห์"
+                  className={cn("press flex min-h-11 w-11 shrink-0 items-center justify-center rounded-[4px] border lg:hidden", view === "week" ? "border-navy bg-navy text-white" : "border-input bg-sheet")}
+                >
+                  <CalendarDays className="size-5" aria-hidden />
+                </button>
+              </div>
               <CreditMeter
                 total={credits}
                 limit={limit}
@@ -293,9 +306,9 @@ export function Planner({ workspace }: { workspace: Workspace }) {
               </div>
             </div>
 
-            {/* Phone: day chips and day/week switch */}
-            <div className="flex items-center gap-2 lg:hidden">
-              <div className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1" role="group" aria-label="เลือกวัน">
+            {/* Phone: seven day chips on one row (the week switch is on the title line) */}
+            <div className="lg:hidden">
+              <div className="grid grid-cols-7 gap-1 max-[374px]:gap-0.5" role="group" aria-label="เลือกวัน">
                 {timetable.days.map((d) => (
                   <button
                     key={d}
@@ -314,16 +327,6 @@ export function Planner({ workspace }: { workspace: Workspace }) {
                   </button>
                 ))}
               </div>
-              <button
-                type="button"
-                aria-pressed={view === "week"}
-                onClick={() => setView(view === "week" ? "day" : "week")}
-                aria-label="ดูทั้งสัปดาห์"
-                title="ดูทั้งสัปดาห์"
-                className={cn("press flex min-h-11 w-11 shrink-0 items-center justify-center rounded-[4px] border", view === "week" ? "border-navy bg-navy text-white" : "border-input bg-sheet")}
-              >
-                <CalendarDays className="size-5" aria-hidden />
-              </button>
             </div>
 
             <div

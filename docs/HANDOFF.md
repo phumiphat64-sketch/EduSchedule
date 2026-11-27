@@ -1,8 +1,8 @@
-# Handoff: Phase 3 (paused 2026-11-26)
+# Handoff: Phase 3 (finished 2026-11-27)
 
-Phase 3 is committed and verified, but it was paused before the finish review signed off.
-- **Verified:** 198 unit tests, 29 integration tests, typecheck, lint and the production build all pass.
-- **Unfinished:** the Impeccable finish reviewer's last verdict was still `fix`.
+Phase 3 is done. The Impeccable finish reviewer's verdict on round 4 is `ship`, with no material fixes left.
+- **Verified 2026-11-27:** typecheck, lint and the production build pass.
+- **Not re-run:** unit and integration tests (see "Blocked" below). They last passed at `80ff3ad`.
 
 ## Done
 - **Step 1: data-access layer and guest sessions.**
@@ -16,19 +16,28 @@ Phase 3 is committed and verified, but it was paused before the finish review si
   - **Phone:** bottom sheet, day and week views, plan swipe.
   - **Stress testing:** break-ui with a dev harness at `/dev/break-ui`, plus a harden pass (save queue, offline handling, error page, pointer capture).
   - **Design record:** `DESIGN.md` and `.impeccable/design.json`.
+- **Finish-review fixes (round 4):**
+  - **Phone week course codes:** each day column in `timetable-grid.tsx` is a CSS size container. Block text hides only below 44px (a seven-day week on a 390px phone, about 43px). Wider columns show the code alone. Checked with 8-digit numeric codes at 390px ("01204 / 111") and 360px ("0120 / 4111"): they wrap but stay whole.
+  - **Destructive controls in ink, not stamp red:** the delete-plan confirm, "ปิดลิงก์แชร์", the "ลบแผนนี้…" menu item (it had shadcn's `variant="destructive"`), and the remove-section and remove-meeting buttons in the add-course dialog. Error text and `aria-invalid` borders keep stamp red, as the One Shout rule allows.
+  - **Share dialog bug:** `sharePlanAction` and `unsharePlanAction` didn't call `refresh()`, so a new link (or a closed one) only showed up after a reload.
+  - Frames are in `.impeccable/review/round4/` (gitignored).
 
-## Open (the finish review's last list)
-1. **Regression in the phone week view (390px), planner and share view:** blocks show no course codes. In `timetable-grid.tsx`, the `weekOnPhone` → `textClass` change hides the text for the whole phone week view. Hide it only when the column is too narrow for the code to fit whole, for example with a container query on the day column at about 44px. Otherwise show the code only.
-2. **Destructive controls still use stamp red** (the One Shout rule reserves red for clashes; DESIGN.md says destruction is shown in ink):
-   - `plan-rail.tsx`: the delete-plan confirm button (`bg-stamp`) and "ปิดลิงก์แชร์" (`text-stamp`)
-   - `add-course-dialog.tsx`: the remove-section and remove-meeting buttons
-3. **Minor drift, recorded in DESIGN.md:**
+## Still open (recorded, not material)
+1. **Minor drift, recorded in DESIGN.md:**
    - 8px drawer corners
    - the shadcn dialog's 6px radius and the dropdown's `shadow-lg`
    - the hardcoded `#fbfaf7` panel colour
    - the unused `--ease-in-out`
-4. **Deferred:** a notice masthead or title block on the planner and share view.
-5. **After fixing 1 and 2:** recapture the phone week, share and armed-delete frames, then run the finish reviewer again for a verdict pass.
+2. **Deferred:** a notice masthead or title block on the planner and share view.
+
+## Blocked: Vitest won't start on this machine
+- `npm test` fails at startup: "Cannot find native binding" from rolldown.
+- The real cause: Windows Application Control blocks `node_modules/@rolldown/binding-win32-x64-msvc/rolldown-binding.win32-x64-msvc.node` (`ERR_DLOPEN_FAILED: An Application Control policy has blocked this file`).
+- Vitest is 4.1.12, but Vite is 8.4.0 (the same version was in the lockfile at `80ff3ad`), and Vite 8 loads rolldown. So pinning Vitest to 4.1 alone doesn't avoid the blocked binary, contrary to the note in CLAUDE.md. The policy may have changed since the tests last passed.
+- Options:
+  - allow the binary in the Application Control policy
+  - pin Vite to 7 (no rolldown)
+  - install `@rolldown/binding-wasm32-wasi` as a fallback
 
 ## Resume tips
 - `docker compose up -d db`, then `npm run dev`. If a new Tailwind class has no effect, delete `.next/dev` and restart (see CLAUDE.md).

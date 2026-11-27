@@ -97,7 +97,11 @@ export async function deletePlanAction(planId: unknown): Promise<ActionResult<vo
 export async function sharePlanAction(planId: unknown): Promise<ActionResult<string>> {
   const id = idSchema.safeParse(planId);
   if (!id.success) return bad;
-  return run(async () => ({ ok: true, value: await sharePlan(getPrisma(), await requireGuestId(), id.data) }));
+  return run(async () => {
+    const token = await sharePlan(getPrisma(), await requireGuestId(), id.data);
+    refresh();
+    return { ok: true, value: token };
+  });
 }
 
 export async function unsharePlanAction(planId: unknown): Promise<ActionResult<null>> {
@@ -105,6 +109,7 @@ export async function unsharePlanAction(planId: unknown): Promise<ActionResult<n
   if (!id.success) return bad;
   return run(async () => {
     await unsharePlan(getPrisma(), await requireGuestId(), id.data);
+    refresh();
     return { ok: true, value: null };
   });
 }

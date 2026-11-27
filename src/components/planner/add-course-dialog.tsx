@@ -186,7 +186,7 @@ export function AddCourseDialog({
                     {(p) => <input {...p} value={s.instructor} onChange={(e) => update(s.key, { instructor: e.target.value })} maxLength={200} className={inputCls} />}
                   </Field>
                   {sections.length > 1 && (
-                    <button type="button" onClick={() => setSections((all) => all.filter((x) => x.key !== s.key))} className="min-h-11 rounded-[4px] px-2 text-sm text-stamp hover:bg-stamp-soft">
+                    <button type="button" onClick={() => setSections((all) => all.filter((x) => x.key !== s.key))} className="min-h-11 rounded-[4px] px-2 text-sm text-ink-soft hover:bg-secondary hover:text-ink">
                       ลบหมู่นี้
                     </button>
                   )}
@@ -335,7 +335,7 @@ function MeetingRow({
         )}
         <div className="flex items-center gap-1">
           <input aria-label={TERMS_TH.room} value={m.room} onChange={(e) => onChange({ room: e.target.value })} placeholder="อาคาร 81-405" maxLength={120} className={cn(inputCls, "sm:w-36")} />
-          <button type="button" onClick={onRemove} aria-label="ลบเวลาเรียนนี้" className="flex size-11 shrink-0 items-center justify-center rounded-[4px] text-ink-soft hover:bg-stamp-soft hover:text-stamp">
+          <button type="button" onClick={onRemove} aria-label="ลบเวลาเรียนนี้" className="flex size-11 shrink-0 items-center justify-center rounded-[4px] text-ink-soft hover:bg-secondary hover:text-ink">
             <X className="size-4" aria-hidden />
           </button>
         </div>

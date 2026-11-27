@@ -93,7 +93,7 @@ export function PlanRail(props: Props) {
             <DropdownMenuItem onClick={() => setDialog("rename")}>เปลี่ยนชื่อแผน</DropdownMenuItem>
             <DropdownMenuItem onClick={props.onDuplicate}>ทำสำเนาเป็นแผนใหม่</DropdownMenuItem>
             <DropdownMenuSeparator className="my-2" />
-            <DropdownMenuItem variant="destructive" onClick={() => setDialog("delete")} disabled={plans.length <= 1}>
+            <DropdownMenuItem onClick={() => setDialog("delete")} disabled={plans.length <= 1}>
               ลบแผนนี้…
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -181,7 +181,7 @@ function DeleteDialog({ open, name, onClose, onDelete }: { open: boolean; name: 
               setError(err);
               if (!err) onClose();
             }}
-            className="press min-h-10 rounded-[4px] bg-stamp px-4 font-semibold text-white disabled:opacity-60"
+            className="press min-h-10 rounded-[4px] bg-ink px-4 font-semibold text-white disabled:opacity-60"
           >
             {pending ? "กำลังลบ…" : "ลบแผน"}
           </button>
@@ -264,7 +264,7 @@ function ShareDialog({
                   await onUnshare();
                   setPending(false);
                 }}
-                className="text-sm font-semibold text-stamp underline underline-offset-4 disabled:opacity-60"
+                className="text-sm font-semibold text-ink-soft underline underline-offset-4 hover:text-ink disabled:opacity-60"
               >
                 ปิดลิงก์แชร์ (ลิงก์เดิมจะเปิดไม่ได้อีก)
               </button>

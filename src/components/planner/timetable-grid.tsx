@@ -71,7 +71,7 @@ export function TimetableGrid({ timetable, paperOf, pairedOf, preview = [], view
         {days.map((d) => (
           <div
             key={d}
-            className={cn("relative border-l border-rule", view === "day" && d !== activeDay && "max-lg:hidden")}
+            className={cn("@container relative border-l border-rule", view === "day" && d !== activeDay && "max-lg:hidden")}
             style={{
               height: `calc(${hours.length} * var(--hour))`,
               backgroundImage: "repeating-linear-gradient(to bottom, transparent 0 calc(var(--hour) - 1px), var(--rule) calc(var(--hour) - 1px) var(--hour))",
@@ -181,8 +181,9 @@ function Block({
   // Past two side-by-side lanes a block is too narrow for words: it stays a coloured strip with
   // its full accessible name, and the clash mark names the courses instead.
   const strip = b.lanes > 2;
-  // A phone's week column is ~40px: no word fits whole, so every block there is a plain strip.
-  const textClass = weekOnPhone ? "max-lg:hidden" : "";
+  // Phone week view: the day column is a size container. Below ~44px (a seven-day week on a
+  // 390px phone) no code fits whole, so the block is a plain strip; wider, it shows the code.
+  const textClass = weekOnPhone ? "max-lg:@max-[44px]:hidden" : "";
   // On a phone's week view a column is ~40px: the code alone, nothing truncated to "อาค…".
   const phoneWeek = weekOnPhone ? "max-lg:hidden" : "";
 

@@ -14,18 +14,17 @@ import {
 } from "./timetable";
 
 describe("visibleDays", () => {
-  it("shows Monday to Friday by default and adds the weekend only when used", () => {
-    expect(visibleDays([])).toEqual([1, 2, 3, 4, 5]);
-    expect(visibleDays([6])).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(visibleDays([7, 2])).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  it("always shows the whole week, Sunday first", () => {
+    expect(visibleDays()).toEqual([7, 1, 2, 3, 4, 5, 6]);
   });
 });
 
 describe("hourRange", () => {
-  it("defaults to 08:00–17:00 and widens to whole hours around the plan", () => {
-    expect(hourRange([])).toEqual({ startHour: 8, endHour: 17 });
-    expect(hourRange([{ startMinute: 450, endMinute: 600 }])).toEqual({ startHour: 7, endHour: 17 });
+  it("defaults to 08:00–21:00 and widens to whole hours around the plan", () => {
+    expect(hourRange([])).toEqual({ startHour: 8, endHour: 21 });
+    expect(hourRange([{ startMinute: 450, endMinute: 600 }])).toEqual({ startHour: 7, endHour: 21 });
     expect(hourRange([{ startMinute: 1080, endMinute: 1230 }])).toEqual({ startHour: 8, endHour: 21 });
+    expect(hourRange([{ startMinute: 1200, endMinute: 1290 }])).toEqual({ startHour: 8, endHour: 22 });
   });
 });
 
@@ -97,7 +96,7 @@ describe("buildTimetable", () => {
   const t = buildTimetable(courses, check.selections, check.classConflicts);
 
   it("lays out every chosen meeting with its course, section and lane", () => {
-    expect(t.days).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(t.days).toEqual([7, 1, 2, 3, 4, 5, 6]);
     expect(t.blocks.map((b) => [b.courseId, b.sectionId, b.dayOfWeek, b.lane, b.lanes])).toEqual([
       ["C1", "C1-1", 1, 0, 2],
       ["C2", "C2-1", 1, 1, 2],
@@ -139,13 +138,13 @@ describe("clash marks for many overlapping sections", () => {
 });
 
 describe("one grid scale for every plan", () => {
-  it("draws days and hours from a shared scale, with Monday–Saturday and 08:00–17:00 as the floor", () => {
+  it("draws days and hours from a shared scale, with all seven days (Sunday first) and 08:00–21:00 as the floor", () => {
     const empty = buildTimetable([], [], [], { days: [], ranges: [] });
-    expect(empty.days).toEqual([1, 2, 3, 4, 5, 6]);
-    expect([empty.startHour, empty.endHour]).toEqual([8, 17]);
-    const wide = buildTimetable([], [], [], { days: [7], ranges: [{ startMinute: 450, endMinute: 1260 }] });
-    expect(wide.days).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    expect([wide.startHour, wide.endHour]).toEqual([7, 21]);
+    expect(empty.days).toEqual([7, 1, 2, 3, 4, 5, 6]);
+    expect([empty.startHour, empty.endHour]).toEqual([8, 21]);
+    const wide = buildTimetable([], [], [], { days: [7], ranges: [{ startMinute: 450, endMinute: 1320 }] });
+    expect(wide.days).toEqual([7, 1, 2, 3, 4, 5, 6]);
+    expect([wide.startHour, wide.endHour]).toEqual([7, 22]);
   });
 });
 

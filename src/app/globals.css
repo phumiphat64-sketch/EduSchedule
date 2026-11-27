@@ -90,6 +90,21 @@
   --radius: 4px;
 
   --hour: 56px;
+
+  /* Wide-screen timetable (time across, days down): one hour's width and one lane's height. */
+  --hour-x: 112px;
+  --lane: 84px;
+
+  /* Day-label tints, Thai day colours: the day-name cells only, never the grid or the cards.
+     Paler than every course paper stock so a label never reads as a course. Sunday's red is a
+     tint, distinct from --stamp-soft; the clash signal stays the hatch and the stamp. */
+  --day-sun: #f7d5d1;
+  --day-mon: #fbf0c4;
+  --day-tue: #f9dde9;
+  --day-wed: #dcf0dc;
+  --day-thu: #fce1c8;
+  --day-fri: #d8eaf8;
+  --day-sat: #e8def6;
 }
 
 @layer base {

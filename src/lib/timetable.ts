@@ -36,17 +36,17 @@ export function paperFor(courseIdsInCatalogOrder: string[], courseId: string): P
   return PAPER_STOCKS[(i < 0 ? 0 : i) % PAPER_STOCKS.length];
 }
 
-export function visibleDays(usedDays: number[]): DayOfWeek[] {
-  const days: DayOfWeek[] = [1, 2, 3, 4, 5];
-  if (usedDays.includes(6) || usedDays.includes(7)) days.push(6);
-  if (usedDays.includes(7)) days.push(7);
-  return days;
+/** The whole week, Sunday first (อาทิตย์ → เสาร์). Every day is always drawn, used or not. */
+export const WEEK_DAYS: readonly DayOfWeek[] = [7, 1, 2, 3, 4, 5, 6];
+
+export function visibleDays(): DayOfWeek[] {
+  return [...WEEK_DAYS];
 }
 
-/** 08:00–17:00 at least, widened to whole hours around everything drawn. */
+/** 08:00–21:00 at least, widened to whole hours around everything drawn. */
 export function hourRange(ranges: MinuteRange[]): { startHour: number; endHour: number } {
   let start = 8 * 60;
-  let end = 17 * 60;
+  let end = 21 * 60;
   for (const r of ranges) {
     start = Math.min(start, r.startMinute);
     end = Math.max(end, r.endMinute);
@@ -213,9 +213,9 @@ export function buildTimetable(
   }
 
   const { startHour, endHour } = hourRange([...blocks, ...scale.ranges]);
-  // Monday–Saturday is always drawn: Thai timetables often use Saturday, and a stable grid keeps
-  // plans comparable when switching.
-  const days = visibleDays([...blocks.map((b) => b.dayOfWeek), ...scale.days, 6]);
+  // All seven days are always drawn, Sunday first: a stable grid keeps plans comparable when
+  // switching. (scale.days no longer widens anything; every day is already shown.)
+  const days = visibleDays();
   return { days, startHour, endHour, blocks, clashMarks };
 }
 

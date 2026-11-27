@@ -42,3 +42,14 @@ Phase 3 is done. The Impeccable finish reviewer's verdict on round 4 is `ship`, 
 ## Resume tips
 - `docker compose up -d db`, then `npm run dev`. If a new Tailwind class has no effect, delete `.next/dev` and restart (see CLAUDE.md).
 - Worst-case UI data: `http://localhost:3123/dev/break-ui?data=worst` (dev only).
+
+## Timetable grid rework (2026-11-27)
+- **Wide screens (lg and up), planner and share view:** time runs across the top and each day is a row (`WideGrid` in `timetable-grid.tsx`). The grid scrolls sideways with a pinned day column, and edge shading plus per-row "HH:MM →" / "← HH:MM" chips mark classes scrolled out of view. Overlaps stack within the day's row. A 3+ clash lists its codes in a band under the lanes.
+- **Every screen:** all seven days, Sunday first, and 08:00–21:00 at least (`visibleDays`, `hourRange` in `src/lib/timetable.ts`).
+- **Day-name cells:** Thai day tints (`--day-*` in `globals.css`), recorded as an exception in DESIGN.md.
+- **Phones keep the vertical grid** (the user's choice).
+- **Open, waiting on the user:**
+  - The phone day chips now wrap, leaving "ส." alone on a second row (`planner.tsx:298`, and the share view's chip row).
+  - At 390px, 7-day phone week columns are about 43px, so blocks are strips with no course code.
+- **Verified:** the finish reviewer resolved the wide-grid findings. 198 unit tests, 29 integration tests, typecheck, lint and build all pass.
+- The "Blocked: Vitest" section above is resolved: the Application Control policy now allows the rolldown binary.

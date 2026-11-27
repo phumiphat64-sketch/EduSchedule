@@ -241,6 +241,8 @@ Eight course colours, assigned by a course's position in the catalog so a course
 ### Named Rules
 **The One Shout Rule.** Red is never decoration and never a delete button. It marks a clash, an error, or credits over the limit, and only a clash gets the hatch and the rotated stamp.
 
+**Day tints (the one sanctioned exception).** On wide screens the timetable's day-name cells carry the Thai day colours (`--day-sun` … `--day-sat`): yellow Monday, pink Tuesday, green Wednesday, orange Thursday, sky Friday, purple Saturday, and a pale red Sunday, at the user's request. The tints sit on the label cells only, never on grid cells, cards or the time header. Each is paler than every course paper stock. Sunday's red is a tint, distinct from `--stamp-soft`, with no hatch and no stamp, so a clash still reads only as hatch plus stamp.
+
 **The Reserved Preview Ink Rule.** Navy at 2px, dashed, over a navy wash is the preview ink, and it means one thing: "this is where that section would land". No other element uses a dashed navy outline on the grid.
 
 **The Never Colour Alone Rule.** A clash is always hatch plus stamp plus text ("ชน", counts, codes), so it reads without colour; pending and error states always carry words.

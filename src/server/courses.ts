@@ -37,6 +37,94 @@ export async function createCourse(
   return { ok: true, value: { id } };
 }
 
+/**
+ * Replaces one of the user's courses with an edited version. Sections keep their identity by kind
+ * and number: a kept section (e.g. LECTURE "1") is updated in place, so every plan that chose it
+ * still has it; a removed or renumbered section is deleted, and plans that chose it fall back to
+ * "not chosen yet" (PlanEntry's SetNull). Lab links are rebuilt from the input.
+ */
+export async function updateCourse(
+  db: PrismaClient,
+  userId: string,
+  courseId: string,
+  input: CourseInput,
+): Promise<Result<{ id: string }, CreateCourseError[]>> {
+  const owned = await db.course.findUnique({ where: { id: courseId }, select: { ownerId: true, termId: true } });
+  if (!owned || owned.ownerId !== userId) throw new NotFoundError("course");
+  const term = await ownedTerm(db, userId, owned.termId);
+  const valid = validateCourseInput(input, term.university.periods);
+  if (!valid.ok) return valid;
+  const course = valid.value;
+
+  const taken = await db.course.findFirst({
+    where: { ownerId: userId, termId: owned.termId, code: course.code, NOT: { id: courseId } },
+    select: { id: true },
+  });
+  if (taken) return { ok: false, error: [{ path: "code", code: "DUPLICATE_CODE" }] };
+
+  await db.$transaction(async (tx) => {
+    await tx.course.update({
+      where: { id: courseId },
+      data: {
+        code: course.code,
+        nameTh: course.nameTh,
+        nameEn: course.nameEn,
+        credits: course.credits,
+        creditNote: course.creditNote,
+        labPairing: course.labPairing,
+      },
+    });
+
+    const key = (kind: string, number: string) => `${kind}:${number}`;
+    const existing = await tx.section.findMany({ where: { courseId }, select: { id: true, kind: true, number: true } });
+    const existingId = new Map(existing.map((s) => [key(s.kind, s.number), s.id]));
+    const kept = new Set(course.sections.map((s) => key(s.kind, s.number)));
+    const removed = existing.filter((s) => !kept.has(key(s.kind, s.number))).map((s) => s.id);
+    if (removed.length > 0) await tx.section.deleteMany({ where: { id: { in: removed } } });
+    await tx.sectionLink.deleteMany({ where: { lecture: { courseId } } });
+
+    const idOf = new Map<string, string>();
+    for (const s of course.sections) {
+      const k = key(s.kind, s.number);
+      const id = existingId.get(k);
+      if (id) {
+        await tx.meeting.deleteMany({ where: { sectionId: id } });
+        await tx.exam.deleteMany({ where: { sectionId: id } });
+        await tx.section.update({
+          where: { id },
+          data: { instructor: s.instructor, meetings: { create: s.meetings }, exams: { create: s.exams.map(examRow) } },
+        });
+        idOf.set(k, id);
+      } else {
+        const created = await tx.section.create({
+          data: {
+            courseId,
+            kind: s.kind,
+            number: s.number,
+            instructor: s.instructor,
+            meetings: { create: s.meetings },
+            exams: { create: s.exams.map(examRow) },
+          },
+          select: { id: true },
+        });
+        idOf.set(k, created.id);
+      }
+    }
+
+    const links = course.sections.flatMap((s) =>
+      s.linkedLabNumbers.map((n) => ({ lectureId: idOf.get(key("LECTURE", s.number))!, labId: idOf.get(key("LAB", n))! })),
+    );
+    if (links.length > 0) await tx.sectionLink.createMany({ data: links });
+  });
+  return { ok: true, value: { id: courseId } };
+}
+
+/** Exam dates are `@db.Date`: stored as UTC midnight, never timezone-converted. */
+const examRow = (e: NormalizedCourse["sections"][number]["exams"][number]) => ({
+  ...e,
+  date: new Date(`${e.date}T00:00:00.000Z`),
+});
+
 /** Inserts an already-validated course with its sections, meetings, exams and lab links. */
 export async function insertCourse(
   tx: Prisma.TransactionClient,
@@ -61,7 +149,7 @@ export async function insertCourse(
           number: s.number,
           instructor: s.instructor,
           meetings: { create: s.meetings },
-          exams: { create: s.exams.map((e) => ({ ...e, date: new Date(`${e.date}T00:00:00.000Z`) })) },
+          exams: { create: s.exams.map(examRow) },
         })),
       },
     },

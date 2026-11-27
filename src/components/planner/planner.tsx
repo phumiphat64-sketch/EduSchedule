@@ -12,6 +12,7 @@ import {
   savePlanAction,
   sharePlanAction,
   unsharePlanAction,
+  updateCourseAction,
 } from "@/app/actions";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { ACTION_ERRORS_TH, type ActionErrorCode } from "@/lib/i18n/th/forms";
@@ -42,6 +43,10 @@ export function Planner({ workspace }: { workspace: Workspace }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  // The course being edited; `session` gives each opening a fresh form (the dialog's key).
+  const [editing, setEditing] = useState<{ id: string; session: number } | null>(null);
+  const editSession = useRef(0);
+  const editingCourse = editing ? courses.find((c) => c.id === editing.id) : undefined;
   const [view, setView] = useState<"day" | "week">("day");
   const [day, setDay] = useState<DayOfWeek>(1);
   const [limit, setLimit] = useState(22);
@@ -204,6 +209,7 @@ export function Planner({ workspace }: { workspace: Workspace }) {
       onExpand={setExpandedId}
       onPick={(s) => edit(setSelection(selections, s))}
       onRemove={(id) => edit(removeCourse(selections, id))}
+      onEditCourse={(id) => setEditing({ id, session: ++editSession.current })}
       onPreview={setPreview}
       onDeleteCourse={(id) =>
         run(async () => {
@@ -414,6 +420,28 @@ export function Planner({ workspace }: { workspace: Workspace }) {
           }
         }}
       />
+
+      {editingCourse && editing && (
+        <AddCourseDialog
+          key={editing.session}
+          open
+          course={editingCourse}
+          onClose={() => setEditing(null)}
+          periods={periods}
+          onSubmit={async (input): Promise<CreateCourseResult> => {
+            try {
+              const r = await updateCourseAction(editingCourse.id, input);
+              if (!r.ok) return { ok: false, message: message(r.error), fieldErrors: "fieldErrors" in r ? r.fieldErrors : undefined };
+              // The refreshed workspace carries the edited course; checkPlan and the grid re-run on it.
+              // Like deleting a course, drop unsaved plan edits that may name a removed section.
+              setEdits({});
+              return { ok: true };
+            } catch {
+              return { ok: false, message: ACTION_ERRORS_TH.NETWORK };
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

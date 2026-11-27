@@ -52,3 +52,13 @@ Phase 3 is done. The Impeccable finish reviewer's verdict on round 4 is `ship`, 
 - **Kept by user decision:** at 390px, 7-day phone week columns are about 43px, so blocks are strips with no course code.
 - **Verified:** finish review verdict `ship`. 198 unit tests, 29 integration tests, typecheck, lint and build all pass.
 - The "Blocked: Vitest" section above is resolved: the Application Control policy now allows the rolldown binary.
+
+## Edit course and 21:00 end label (2026-11-27)
+- **แก้ไขวิชานี้:** every course in the panel has an edit button, an outline button next to นำออกจากแผน. It opens `AddCourseDialog` in edit mode (`course` prop), pre-filled. Saving goes through `updateCourseAction` → `updateCourse` (`src/server/courses.ts`).
+- **Section identity:** sections are matched by kind + number.
+  - A kept section is updated in place, so every plan keeps its choice.
+  - A removed or renumbered section is deleted, and plans that chose it fall back to "not chosen" (SetNull).
+  - Lab links are rebuilt from the input.
+- **Fields the form doesn't show:** exam rooms, the credit note and section notes are carried through, so an edit never erases them.
+- **21:00 label:** the time axis shows its closing edge, `endHour`, normally 21:00. It sits at the right end of the wide grid and the bottom of the phone grid, in the planner and the share view.
+- **Known nit, not fixed:** an off-screen "← HH:MM" chip can cover the code of a class that starts right at the visible left edge.

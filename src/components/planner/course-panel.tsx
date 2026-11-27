@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Plus, Search, Trash2 } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { SECTION_KIND_TH, SELECTION_MESSAGES_TH, TERMS_TH } from "@/lib/i18n/th/schedule";
 import { allowedLabs, type PlanCheck, type Selection } from "@/lib/schedule";
@@ -28,6 +28,7 @@ type Props = {
   onExpand: (courseId: string | null) => void;
   onPick: (selection: Selection) => void;
   onRemove: (courseId: string) => void;
+  onEditCourse: (courseId: string) => void;
   onDeleteCourse: (courseId: string) => void;
   onPreview: (selection: Selection | null) => void;
   onAddCourse: () => void;
@@ -152,6 +153,7 @@ function CourseRow({
   paperOf,
   onPick,
   onRemove,
+  onEditCourse,
   onDeleteCourse,
   onPreview,
 }: Props & { course: CatalogCourse; current: Selection | null; expanded: boolean; onToggle: () => void }) {
@@ -266,6 +268,14 @@ function CourseRow({
                 นำออกจากแผน
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => onEditCourse(c.id)}
+              className="press flex min-h-10 items-center gap-1.5 rounded-[4px] border border-input bg-sheet px-3 text-sm hover:border-navy"
+            >
+              <Pencil className="size-4" aria-hidden />
+              แก้ไขวิชานี้
+            </button>
             <DeleteCourseButton onConfirm={() => onDeleteCourse(c.id)} />
           </div>
         </div>

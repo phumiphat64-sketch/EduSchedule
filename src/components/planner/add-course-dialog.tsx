@@ -7,18 +7,21 @@ import { ACTION_ERRORS_TH, COURSE_INPUT_ERRORS_TH } from "@/lib/i18n/th/forms";
 import { DAY_NAMES_TH, EXAM_KIND_TH, TERMS_TH } from "@/lib/i18n/th/schedule";
 import type { LabPairing, Period, SectionKind } from "@/lib/schedule";
 import type { CourseInput } from "@/server/course-input";
+import type { CatalogCourse } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 import { timeRange } from "./format";
 
 type MeetingDraft = { day: number; mode: "time" | "period"; time: string; periodStart: string; periodEnd: string; room: string };
+/** `room` has no field in the form; it is carried through so editing never erases an exam room. */
+type ExamDraft = { date: string; time: string; room: string };
 type SectionDraft = {
   key: number;
   kind: SectionKind;
   number: string;
   instructor: string;
   meetings: MeetingDraft[];
-  midterm: { date: string; time: string };
-  final: { date: string; time: string };
+  midterm: ExamDraft;
+  final: ExamDraft;
   linkedLabs: string[];
 };
 
@@ -30,10 +33,37 @@ const section = (kind: SectionKind, number: string): SectionDraft => ({
   number,
   instructor: "",
   meetings: [meeting()],
-  midterm: { date: "", time: "" },
-  final: { date: "", time: "" },
+  midterm: { date: "", time: "", room: "" },
+  final: { date: "", time: "", room: "" },
   linkedLabs: [],
 });
+
+/** An existing course as form drafts: times as typed-style text, periods as numbers, labs by number. */
+function draftsOf(course: CatalogCourse): SectionDraft[] {
+  const exam = (s: CatalogCourse["sections"][number], kind: "MIDTERM" | "FINAL"): ExamDraft => {
+    const e = s.exams.find((x) => x.kind === kind);
+    if (!e) return { date: "", time: "", room: "" };
+    const time = e.startMinute != null && e.endMinute != null ? timeRange(e.startMinute, e.endMinute) : "";
+    return { date: e.date, time, room: e.room ?? "" };
+  };
+  return course.sections.map((s) => ({
+    key: nextKey++,
+    kind: s.kind,
+    number: s.number,
+    instructor: s.instructor ?? "",
+    meetings: s.meetings.map((m) => ({
+      day: m.dayOfWeek,
+      mode: m.timeSource === "PERIOD" ? "period" : "time",
+      time: timeRange(m.startMinute, m.endMinute),
+      periodStart: m.periodStart != null ? String(m.periodStart) : "",
+      periodEnd: m.periodEnd != null ? String(m.periodEnd) : "",
+      room: m.room ?? "",
+    })),
+    midterm: exam(s, "MIDTERM"),
+    final: exam(s, "FINAL"),
+    linkedLabs: s.linkedLabIds.flatMap((id) => course.sections.find((x) => x.id === id)?.number ?? []),
+  }));
+}
 
 const PAIRINGS: { id: LabPairing; label: string; hint: string }[] = [
   { id: "NONE", label: "หมู่เรียนเดียว", hint: "ไม่มีปฏิบัติการ (Lab) แยก" },
@@ -43,23 +73,30 @@ const PAIRINGS: { id: LabPairing; label: string; hint: string }[] = [
 
 export type CreateCourseResult = { ok: true } | { ok: false; message: string; fieldErrors?: { path: string; code: string }[] };
 
+/**
+ * Add a course (เพิ่มวิชาเอง), or with `course` edit one (แก้ไขวิชา): the form starts filled with
+ * its current data. The parent remounts it (a new `key`) for each course it opens.
+ */
 export function AddCourseDialog({
   open,
   onClose,
   periods,
   onSubmit,
+  course,
 }: {
   open: boolean;
   onClose: () => void;
   periods: Period[];
   onSubmit: (input: CourseInput) => Promise<CreateCourseResult>;
+  course?: CatalogCourse;
 }) {
-  const [code, setCode] = useState("");
-  const [nameTh, setNameTh] = useState("");
-  const [nameEn, setNameEn] = useState("");
-  const [credits, setCredits] = useState("3");
-  const [pairing, setPairing] = useState<LabPairing>("NONE");
-  const [sections, setSections] = useState<SectionDraft[]>(() => [section("LECTURE", "1")]);
+  const editing = course !== undefined;
+  const [code, setCode] = useState(course?.code ?? "");
+  const [nameTh, setNameTh] = useState(course?.nameTh ?? "");
+  const [nameEn, setNameEn] = useState(course?.nameEn ?? "");
+  const [credits, setCredits] = useState(course ? String(course.credits) : "3");
+  const [pairing, setPairing] = useState<LabPairing>(course?.labPairing ?? "NONE");
+  const [sections, setSections] = useState<SectionDraft[]>(() => (course ? draftsOf(course) : [section("LECTURE", "1")]));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -77,6 +114,7 @@ export function AddCourseDialog({
     nameTh,
     nameEn: nameEn || null,
     credits: Number(credits),
+    creditNote: course?.creditNote ?? null,
     labPairing: pairing,
     sections: sections.map((s) => ({
       kind: pairing === "NONE" ? "LECTURE" : s.kind,
@@ -88,8 +126,8 @@ export function AddCourseDialog({
           : { dayOfWeek: m.day, periodStart: Number(m.periodStart), periodEnd: Number(m.periodEnd), room: m.room || null },
       ),
       exams: [
-        ...(s.midterm.date ? [{ kind: "MIDTERM" as const, date: s.midterm.date, time: s.midterm.time || null }] : []),
-        ...(s.final.date ? [{ kind: "FINAL" as const, date: s.final.date, time: s.final.time || null }] : []),
+        ...(s.midterm.date ? [{ kind: "MIDTERM" as const, date: s.midterm.date, time: s.midterm.time || null, room: s.midterm.room || null }] : []),
+        ...(s.final.date ? [{ kind: "FINAL" as const, date: s.final.date, time: s.final.time || null, room: s.final.room || null }] : []),
       ],
       ...(pairing === "LINKED" && s.kind === "LECTURE" ? { linkedLabNumbers: s.linkedLabs } : {}),
     })),
@@ -99,9 +137,11 @@ export function AddCourseDialog({
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>เพิ่มวิชาเอง</DialogTitle>
+          <DialogTitle>{course ? `แก้ไขวิชา ${course.code}` : "เพิ่มวิชาเอง"}</DialogTitle>
           <DialogDescription>
-            พิมพ์ข้อมูลจากระบบลงทะเบียนของมหาวิทยาลัย เวลาเรียนพิมพ์ได้ทั้ง “09.00-12.00 น.” และ “09.00 ถึง 12.00” หรือเลือกเป็นคาบ
+            {editing
+              ? "แก้ข้อมูลให้ตรงกับระบบลงทะเบียน แล้วกดบันทึก ตารางจะตรวจเวลาเรียนและเวลาสอบที่ชนกันใหม่ทันที หมู่เรียนที่ลบหรือเปลี่ยนเลข แผนที่เลือกหมู่นั้นไว้จะต้องเลือกใหม่"
+              : "พิมพ์ข้อมูลจากระบบลงทะเบียนของมหาวิทยาลัย เวลาเรียนพิมพ์ได้ทั้ง “09.00-12.00 น.” และ “09.00 ถึง 12.00” หรือเลือกเป็นคาบ"}
           </DialogDescription>
         </DialogHeader>
 
@@ -263,7 +303,7 @@ export function AddCourseDialog({
           <div className="sticky -bottom-4 z-10 -mx-4 flex justify-end gap-2 border-t border-rule bg-popover px-4 pt-3 pb-4">
             <button type="button" onClick={onClose} className="min-h-11 rounded-[4px] border border-input px-4">ยกเลิก</button>
             <button type="submit" disabled={pending} className="press min-h-11 rounded-[4px] bg-navy px-5 font-semibold text-white disabled:opacity-60">
-              {pending ? "กำลังเพิ่ม…" : "เพิ่มวิชา"}
+              {editing ? (pending ? "กำลังบันทึก…" : "บันทึกการแก้ไข") : pending ? "กำลังเพิ่ม…" : "เพิ่มวิชา"}
             </button>
           </div>
         </form>

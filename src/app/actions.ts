@@ -10,7 +10,7 @@ import type { Selection } from "@/lib/schedule";
 import type { PlanSummary } from "@/lib/workspace";
 import { courseInputSchema, idSchema, planNameSchema, selectionsSchema } from "@/server/action-schemas";
 import type { CreateCourseError } from "@/server/courses";
-import { createCourse, deleteCourse } from "@/server/courses";
+import { createCourse, deleteCourse, updateCourse } from "@/server/courses";
 import { ensureDemoWorkspace } from "@/server/demo";
 import { NotFoundError } from "@/server/errors";
 import { createPlan, deletePlan, duplicatePlan, renamePlan, savePlanEntries } from "@/server/plans";
@@ -123,6 +123,21 @@ export async function createCourseAction(
   if (!id.success || !course.success) return bad;
   return run(async () => {
     const r = await createCourse(getPrisma(), await requireGuestId(), id.data, course.data);
+    if (!r.ok) return { ok: false, error: "INVALID_COURSE", fieldErrors: r.error };
+    refresh();
+    return r;
+  });
+}
+
+export async function updateCourseAction(
+  courseId: unknown,
+  input: unknown,
+): Promise<ActionResult<{ id: string }, "INVALID_COURSE"> & { fieldErrors?: CreateCourseError[] }> {
+  const id = idSchema.safeParse(courseId);
+  const course = courseInputSchema.safeParse(input);
+  if (!id.success || !course.success) return bad;
+  return run(async () => {
+    const r = await updateCourse(getPrisma(), await requireGuestId(), id.data, course.data);
     if (!r.ok) return { ok: false, error: "INVALID_COURSE", fieldErrors: r.error };
     refresh();
     return r;

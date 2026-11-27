@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createPrismaClient } from "@/lib/db";
 import { checkPlan } from "@/lib/schedule";
 import type { CourseInput } from "./course-input";
-import { createCourse, deleteCourse } from "./courses";
+import { createCourse, deleteCourse, updateCourse } from "./courses";
 import { ensureDemoWorkspace } from "./demo";
 import { NotFoundError } from "./errors";
 import { ensureGuest, findGuestIdByToken } from "./guests";
@@ -242,6 +242,69 @@ describe("courses", () => {
     expect((await loadWorkspace(db, userId))!.courses).toHaveLength(ws.courses.length);
   });
 
+  it("edits a course: kept sections keep their plan choice, a renumbered lab is unchosen, links are rebuilt", async () => {
+    const { userId, ws, planId } = await demoGuest();
+    const created = await createCourse(db, userId, ws.term.id, input);
+    if (!created.ok) throw new Error("setup");
+    const before = (await loadWorkspace(db, userId))!.courses.find((c) => c.code === "MY101")!;
+    const lecId = before.sections.find((s) => s.kind === "LECTURE")!.id;
+    const labId = before.sections.find((s) => s.kind === "LAB")!.id;
+    await savePlanEntries(db, userId, planId, [{ courseId: before.id, mainSectionId: lecId, labSectionId: labId }]);
+
+    const r = await updateCourse(db, userId, before.id, {
+      ...input,
+      nameTh: "ฟิสิกส์ 1",
+      credits: 3,
+      sections: [
+        {
+          ...input.sections[0],
+          instructor: "อ.สมชาย",
+          meetings: [{ dayOfWeek: 3, time: "18.00-21.00 น.", room: "อาคาร 81-405" }],
+          exams: [{ kind: "MIDTERM", date: "2027-01-12", time: "09.00-12.00", room: "ตึก SCL-201" }],
+          linkedLabNumbers: ["802"],
+        },
+        { kind: "LAB", number: "802", meetings: [{ dayOfWeek: 5, time: "13:00-16:00" }], exams: [] },
+      ],
+    });
+    expect(r).toEqual({ ok: true, value: { id: before.id } });
+
+    const after = (await loadWorkspace(db, userId))!;
+    const course = after.courses.find((c) => c.id === before.id)!;
+    expect(course).toMatchObject({ code: "MY101", nameTh: "ฟิสิกส์ 1", credits: 3 });
+    const lec = course.sections.find((s) => s.kind === "LECTURE")!;
+    const lab = course.sections.find((s) => s.kind === "LAB")!;
+    expect(lec.id).toBe(lecId);
+    expect(lec.instructor).toBe("อ.สมชาย");
+    expect(lec.meetings).toEqual([expect.objectContaining({ dayOfWeek: 3, startMinute: 1080, endMinute: 1260, room: "อาคาร 81-405" })]);
+    expect(lec.exams).toEqual([{ kind: "MIDTERM", date: "2027-01-12", startMinute: 540, endMinute: 720, room: "ตึก SCL-201" }]);
+    expect(lab.number).toBe("802");
+    expect(lab.id).not.toBe(labId);
+    expect(lec.linkedLabIds).toEqual([lab.id]);
+    expect(after.plans.find((p) => p.id === planId)!.entries).toEqual([
+      { courseId: before.id, mainSectionId: lecId, labSectionId: null },
+    ]);
+  });
+
+  it("lets a course keep its own code but not take another's, and writes nothing on errors", async () => {
+    const { userId, ws, byCode } = await demoGuest();
+    const course = byCode("DEMO101");
+    const same = await updateCourse(db, userId, course.id, {
+      code: "DEMO101",
+      nameTh: "แคลคูลัส 1 (แก้ไข)",
+      credits: 3,
+      labPairing: "NONE",
+      sections: [{ kind: "LECTURE", number: "1", meetings: [{ dayOfWeek: 1, time: "09:00-10:50" }], exams: [] }],
+    });
+    expect(same.ok).toBe(true);
+    const dup = await updateCourse(db, userId, course.id, { ...input, code: "DEMO112" });
+    expect(dup).toEqual({ ok: false, error: [{ path: "code", code: "DUPLICATE_CODE" }] });
+    const bad = await updateCourse(db, userId, course.id, { ...input, code: "" });
+    expect(bad).toEqual({ ok: false, error: [{ path: "code", code: "REQUIRED" }] });
+    const now = (await loadWorkspace(db, userId))!.courses.find((c) => c.id === course.id)!;
+    expect(now.nameTh).toBe("แคลคูลัส 1 (แก้ไข)");
+    expect((await loadWorkspace(db, userId))!.courses).toHaveLength(ws.courses.length);
+  });
+
   it("deletes a course and removes it from plans", async () => {
     const { userId, byCode, sec, planId } = await demoGuest();
     await savePlanEntries(db, userId, planId, [
@@ -267,6 +330,9 @@ describe("ownership", () => {
     await expect(unsharePlan(db, intruder, owner.planId)).rejects.toThrow(NotFoundError);
     await expect(createPlan(db, intruder, owner.ws.term.id)).rejects.toThrow(NotFoundError);
     await expect(deleteCourse(db, intruder, owner.byCode("DEMO101").id)).rejects.toThrow(NotFoundError);
+    await expect(
+      updateCourse(db, intruder, owner.byCode("DEMO101").id, { code: "X", nameTh: "ก", credits: 1, labPairing: "NONE", sections: [] }),
+    ).rejects.toThrow(NotFoundError);
     await expect(
       createCourse(db, intruder, owner.ws.term.id, { code: "X", nameTh: "ก", credits: 1, labPairing: "NONE", sections: [] }),
     ).rejects.toThrow(NotFoundError);

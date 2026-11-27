@@ -11,7 +11,9 @@ import {
   type Period,
   type Result,
   type SectionKind,
+  type DayOfWeek,
 } from "@/lib/schedule";
+import type { CatalogCourse } from "@/lib/workspace";
 
 export type MeetingInput =
   | { dayOfWeek: number; time: string; room?: string | null }
@@ -222,5 +224,40 @@ export function validateCourseInput(
       labPairing: input.labPairing,
       sections,
     },
+  };
+}
+
+/**
+ * A validated course as the UI's `CatalogCourse`, without a database: used for the in-browser
+ * demo catalog and for optimistic updates before the server answers. `sectionId` names each
+ * section by kind and number, so a caller can keep existing ids (an edit) or mint new ones.
+ */
+export function toCatalogCourse(
+  course: NormalizedCourse,
+  courseId: string,
+  sectionId: (kind: SectionKind, number: string) => string,
+): CatalogCourse {
+  const labId = new Map(course.sections.filter((s) => s.kind === "LAB").map((s) => [s.number, sectionId("LAB", s.number)]));
+  return {
+    id: courseId,
+    code: course.code,
+    nameTh: course.nameTh,
+    nameEn: course.nameEn,
+    credits: course.credits,
+    creditNote: course.creditNote,
+    labPairing: course.labPairing,
+    // Same order as the database load: kind, then number.
+    sections: [...course.sections]
+      .sort((a, b) => (a.kind === b.kind ? (a.number < b.number ? -1 : a.number > b.number ? 1 : 0) : a.kind === "LECTURE" ? -1 : 1))
+      .map((s) => ({
+        id: sectionId(s.kind, s.number),
+        courseId,
+        kind: s.kind,
+        number: s.number,
+        instructor: s.instructor,
+        meetings: s.meetings.map((m) => ({ ...m, dayOfWeek: m.dayOfWeek as DayOfWeek })),
+        exams: s.exams.map((e) => ({ ...e })),
+        linkedLabIds: s.linkedLabNumbers.map((n) => labId.get(n)).filter((id): id is string => id !== undefined),
+      })),
   };
 }

@@ -5,6 +5,8 @@
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
+  // One SQL query per nested load (see loadWorkspace): fewer round trips to a cloud database.
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {

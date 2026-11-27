@@ -1,15 +1,18 @@
+import { readFileSync } from "node:fs";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { PrismaClient } from "@/generated/prisma/client";
 import { createPrismaClient } from "@/lib/db";
 import { checkPlan } from "@/lib/schedule";
-import type { CourseInput } from "./course-input";
-import { createCourse, deleteCourse, updateCourse } from "./courses";
-import { ensureDemoWorkspace } from "./demo";
+import type { CourseInput } from "@/lib/course-input";
+import { createCourse, deleteCourse, loadCourse, updateCourse } from "./courses";
+import { ensureDemoWorkspace, SEED_PLANS } from "./demo";
 import { NotFoundError } from "./errors";
 import { ensureGuest, findGuestIdByToken } from "./guests";
 import { createPlan, deletePlan, duplicatePlan, renamePlan, savePlanEntries } from "./plans";
 import { loadSharedPlan, sharePlan, unsharePlan } from "./sharing";
 import { hashToken, newToken } from "./tokens";
-import { loadWorkspace } from "./workspace";
+import { ensureWorkspace, loadWorkspace, loadWorkspaceForToken } from "./workspace";
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is not set (see .env.example)");
@@ -20,10 +23,13 @@ beforeEach(async () => {
 });
 afterAll(() => db.$disconnect());
 
-/** A guest with the demo workspace; returns ids for convenience. */
+/**
+ * A guest whose catalog holds the demo courses (written with the seed helper, as `prisma db seed`
+ * does; real visitors never get them) and one empty แผน A. Returns ids for convenience.
+ */
 async function demoGuest() {
   const userId = await ensureGuest(db, newToken());
-  await ensureDemoWorkspace(db, userId);
+  await ensureDemoWorkspace(db, userId, [{ name: "แผน A", entries: () => [] }]);
   const ws = (await loadWorkspace(db, userId))!;
   const byCode = (code: string) => ws.courses.find((c) => c.code === code)!;
   const sec = (code: string, kind: "LECTURE" | "LAB", number: string) =>
@@ -53,32 +59,88 @@ describe("guest sessions", () => {
   });
 });
 
-describe("demo workspace and loading", () => {
+describe("new visitors and workspace loading", () => {
   it("returns null for a guest with nothing yet", async () => {
     expect(await loadWorkspace(db, await ensureGuest(db, newToken()))).toBeNull();
   });
 
-  it("creates a fictional university, a term, a catalog, a sample plan with one clash and an empty แผน A, once", async () => {
-    const { userId, ws } = await demoGuest();
-    await ensureDemoWorkspace(db, userId);
-    expect(await db.university.count({ where: { ownerId: userId } })).toBe(1);
+  it("loads nothing and writes nothing for a first visit (unknown, missing or malformed token)", async () => {
+    expect(await loadWorkspaceForToken(db, newToken())).toBeNull();
+    expect(await loadWorkspaceForToken(db, null)).toBeNull();
+    expect(await loadWorkspaceForToken(db, "not-a-token")).toBeNull();
+    expect(await db.user.count()).toBe(0);
+    expect(await db.university.count()).toBe(0);
+  });
+
+  it("creates an EMPTY workspace on first save: university, term, 8 periods, แผน A, and 0 courses", async () => {
+    const userId = await ensureGuest(db, newToken());
+    const ids = await ensureWorkspace(db, userId);
+    const ws = (await loadWorkspace(db, userId))!;
+    expect(ws.term.id).toBe(ids.termId);
     expect(ws.university.shortName).toBe("ม.ตัวอย่าง");
     expect(ws.term.label).toBe("ภาคเรียนที่ 2/2569");
     expect(ws.periods).toHaveLength(8);
-    expect(ws.courses.length).toBeGreaterThanOrEqual(8);
-    expect(ws.courses.every((c) => c.code.startsWith("DEMO"))).toBe(true);
-    expect(ws.plans.map((p) => p.name)).toEqual(["แผนตัวอย่าง", "แผน A"]);
-    expect(ws.plans[1].entries).toEqual([]);
-    const sample = checkPlan(ws.courses, ws.plans[0].entries);
-    expect(sample.classConflicts).toHaveLength(1);
-    expect(sample.errors).toEqual([]);
+    expect(ws.courses).toEqual([]);
+    expect(ws.plans).toEqual([{ id: ids.planId, name: "แผน A", position: 0, shareToken: null, entries: [] }]);
+    expect(await db.course.count()).toBe(0);
+    expect(await db.plan.count({ where: { name: "แผนตัวอย่าง" } })).toBe(0);
   });
 
-  it("includes paired NONE, LINKED and ANY courses, long Thai names and period meetings", async () => {
+  it("is idempotent, also when two tabs race on the first save", async () => {
+    const userId = await ensureGuest(db, newToken());
+    const [a, b] = await Promise.all([ensureWorkspace(db, userId), ensureWorkspace(db, userId)]);
+    expect(a).toEqual(b);
+    expect(await ensureWorkspace(db, userId)).toEqual(a);
+    expect(await db.university.count({ where: { ownerId: userId } })).toBe(1);
+    expect(await db.plan.count({ where: { ownerId: userId } })).toBe(1);
+  });
+
+  it("gives a workspace with no plan left a fresh empty แผน A", async () => {
+    const userId = await ensureGuest(db, newToken());
+    const first = await ensureWorkspace(db, userId);
+    await db.plan.delete({ where: { id: first.planId } });
+    const again = await ensureWorkspace(db, userId);
+    expect(again.termId).toBe(first.termId);
+    expect(again.planId).not.toBe(first.planId);
+    expect((await loadWorkspace(db, userId))!.plans.map((p) => p.name)).toEqual(["แผน A"]);
+  });
+
+  it("new plans start empty too", async () => {
+    const userId = await ensureGuest(db, newToken());
+    const { termId } = await ensureWorkspace(db, userId);
+    const b = await createPlan(db, userId, termId);
+    expect(b).toMatchObject({ name: "แผน B", entries: [] });
+  });
+
+  it("loads by cookie token the same workspace as by user id, in one query", async () => {
+    const token = newToken();
+    const userId = await ensureGuest(db, token);
+    const { termId } = await ensureWorkspace(db, userId);
+    await createCourse(db, userId, termId, {
+      code: "MY101",
+      nameTh: "แคลคูลัส",
+      credits: 3,
+      labPairing: "NONE",
+      sections: [{ kind: "LECTURE", number: "1", meetings: [{ dayOfWeek: 1, time: "09.00-12.00" }], exams: [] }],
+    });
+    const queries: string[] = [];
+    const counting = new PrismaClient({ adapter: new PrismaPg({ connectionString: url! }), log: [{ emit: "event", level: "query" }] });
+    counting.$on("query", (e) => queries.push(e.query));
+    try {
+      const byToken = await loadWorkspaceForToken(counting, token);
+      expect(byToken).toEqual(await loadWorkspace(db, userId));
+      expect(byToken!.courses.map((c) => c.code)).toEqual(["MY101"]);
+      expect(queries.filter((q) => /^\s*SELECT/i.test(q))).toHaveLength(1);
+    } finally {
+      await counting.$disconnect();
+    }
+  });
+
+  it("the seed helper still writes the demo catalog for `prisma db seed`", async () => {
     const { ws } = await demoGuest();
-    expect(new Set(ws.courses.map((c) => c.labPairing))).toEqual(new Set(["NONE", "LINKED", "ANY"]));
-    expect(Math.max(...ws.courses.map((c) => c.nameTh.length))).toBeGreaterThanOrEqual(50);
-    expect(ws.courses.some((c) => c.sections.some((s) => s.meetings.some((m) => m.timeSource === "PERIOD")))).toBe(true);
+    expect(ws.courses).toHaveLength(8);
+    expect(ws.courses.every((c) => c.code.startsWith("DEMO"))).toBe(true);
+    expect(SEED_PLANS.map((p) => p.name)).toEqual(["แผน A", "แผน B"]);
   });
 
   it("sorts courses by code and returns JSON-safe data", async () => {
@@ -95,6 +157,58 @@ describe("demo workspace and loading", () => {
   });
 });
 
+describe("migration 20261127090000: removing the old database copy of แผนตัวอย่าง", () => {
+  const sql = readFileSync(new URL("../../prisma/migrations/20261127090000_sample_plan_in_browser/migration.sql", import.meta.url), "utf8")
+    .split(";")
+    .map((stmt) => stmt.replace(/--.*$/gm, "").trim())
+    .filter(Boolean);
+
+  it("deletes the sample plan and unused DEMO courses, keeping everything the student chose or made", async () => {
+    // A guest from before this change: the demo catalog, the sample plan, and their own แผน A that
+    // picked DEMO101 plus a course they typed in.
+    const userId = await ensureGuest(db, newToken());
+    const old = (await ensureDemoWorkspace(db, userId, [
+      { name: "แผนตัวอย่าง", entries: (c) => [{ courseId: c.get("DEMO201")!.id, mainSectionId: null, labSectionId: null }] },
+      { name: "แผน A", entries: (c) => [{ courseId: c.get("DEMO101")!.id, mainSectionId: null, labSectionId: null }] },
+    ]))!;
+    const mine = await createCourse(db, userId, old.termId, {
+      code: "MY101",
+      nameTh: "วิชาของฉัน",
+      credits: 3,
+      labPairing: "NONE",
+      sections: [{ kind: "LECTURE", number: "1", meetings: [], exams: [] }],
+    });
+    if (!mine.ok) throw new Error("setup");
+    await savePlanEntries(db, userId, old.planIds[1], [
+      { courseId: (await db.course.findFirstOrThrow({ where: { code: "DEMO101", ownerId: userId } })).id, mainSectionId: null, labSectionId: null },
+      { courseId: mine.value.id, mainSectionId: null, labSectionId: null },
+    ]);
+    // Another guest renamed their own plan to "แผนตัวอย่าง" and put their own course in it: kept.
+    const other = await ensureGuest(db, newToken());
+    const ids = await ensureWorkspace(db, other);
+    const theirs = await createCourse(db, other, ids.termId, {
+      code: "ART1",
+      nameTh: "ศิลปะ",
+      credits: 1,
+      labPairing: "NONE",
+      sections: [{ kind: "LECTURE", number: "1", meetings: [], exams: [] }],
+    });
+    if (!theirs.ok) throw new Error("setup");
+    await renamePlan(db, other, ids.planId, "แผนตัวอย่าง");
+    await savePlanEntries(db, other, ids.planId, [{ courseId: theirs.value.id, mainSectionId: null, labSectionId: null }]);
+
+    for (const stmt of sql) await db.$executeRawUnsafe(stmt);
+
+    const ws = (await loadWorkspace(db, userId))!;
+    expect(ws.plans.map((p) => p.name)).toEqual(["แผน A"]);
+    expect(ws.courses.map((c) => c.code)).toEqual(["DEMO101", "MY101"]);
+    expect(ws.plans[0].entries.map((e) => e.courseId).sort()).toEqual(ws.courses.map((c) => c.id).sort());
+    const kept = (await loadWorkspace(db, other))!;
+    expect(kept.plans.map((p) => p.name)).toEqual(["แผนตัวอย่าง"]);
+    expect(kept.courses.map((c) => c.code)).toEqual(["ART1"]);
+  });
+});
+
 describe("plans", () => {
   it("creates the next free letter, duplicates with entries, and renames", async () => {
     const { userId, ws, sec, byCode, planId } = await demoGuest();
@@ -107,7 +221,7 @@ describe("plans", () => {
     expect(copy.name).toBe("แผน C");
     expect(copy.entries).toEqual([{ courseId: byCode("DEMO101").id, mainSectionId: sec("DEMO101", "LECTURE", "1"), labSectionId: null }]);
     expect(await renamePlan(db, userId, b.id, "  แผนสำรอง  ")).toEqual({ ok: true, value: { id: b.id, name: "แผนสำรอง" } });
-    expect((await loadWorkspace(db, userId))!.plans.map((p) => p.name)).toEqual(["แผนตัวอย่าง", "แผน A", "แผนสำรอง", "แผน C"]);
+    expect((await loadWorkspace(db, userId))!.plans.map((p) => p.name)).toEqual(["แผน A", "แผนสำรอง", "แผน C"]);
   });
 
   it("rejects empty, too-long and taken names", async () => {
@@ -120,8 +234,6 @@ describe("plans", () => {
 
   it("deletes a plan but never the last one", async () => {
     const { userId, ws, planId } = await demoGuest();
-    const sampleId = ws.plans[0].id;
-    expect(await deletePlan(db, userId, sampleId)).toEqual({ ok: true, value: undefined });
     expect(await deletePlan(db, userId, planId)).toEqual({ ok: false, error: "LAST_PLAN" });
     const b = await createPlan(db, userId, ws.term.id);
     expect(await deletePlan(db, userId, planId)).toEqual({ ok: true, value: undefined });
@@ -303,6 +415,15 @@ describe("courses", () => {
     const now = (await loadWorkspace(db, userId))!.courses.find((c) => c.id === course.id)!;
     expect(now.nameTh).toBe("แคลคูลัส 1 (แก้ไข)");
     expect((await loadWorkspace(db, userId))!.courses).toHaveLength(ws.courses.length);
+  });
+
+  it("returns a saved course exactly as the workspace load shows it, and only to its owner", async () => {
+    const { userId, ws } = await demoGuest();
+    const r = await createCourse(db, userId, ws.term.id, input);
+    if (!r.ok) throw new Error("setup");
+    const course = await loadCourse(db, userId, r.value.id);
+    expect(course).toEqual((await loadWorkspace(db, userId))!.courses.find((c) => c.id === r.value.id));
+    await expect(loadCourse(db, await ensureGuest(db, newToken()), r.value.id)).rejects.toThrow(NotFoundError);
   });
 
   it("deletes a course and removes it from plans", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CourseInputErrorCode } from "@/server/course-input";
+import type { CourseInputErrorCode } from "@/lib/course-input";
 import { ACTION_ERRORS_TH, COURSE_INPUT_ERRORS_TH } from "./forms";
 
 const THAI = /[฀-๿]/;

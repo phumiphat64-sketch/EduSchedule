@@ -1,6 +1,8 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { Result } from "@/lib/schedule";
-import { validateCourseInput, type CourseInput, type CourseInputError, type NormalizedCourse } from "./course-input";
+import { validateCourseInput, type CourseInput, type CourseInputError, type NormalizedCourse } from "@/lib/course-input";
+import { courseInclude, coursesFromDb } from "@/lib/schedule/from-db";
+import type { CatalogCourse } from "@/lib/workspace";
 import { NotFoundError, type Db } from "./errors";
 
 export type CreateCourseError = CourseInputError | { path: "code"; code: "DUPLICATE_CODE" };
@@ -163,9 +165,19 @@ export async function insertCourse(
   return created.id;
 }
 
-/** Deletes one of the user's courses; plan entries for it go with it. */
+/** Deletes one of the user's courses in one query; plan entries for it go with it. */
 export async function deleteCourse(db: Db, userId: string, courseId: string): Promise<void> {
-  const course = await db.course.findUnique({ where: { id: courseId }, select: { ownerId: true } });
-  if (!course || course.ownerId !== userId) throw new NotFoundError("course");
-  await db.course.delete({ where: { id: courseId } });
+  const { count } = await db.course.deleteMany({ where: { id: courseId, ownerId: userId } });
+  if (count === 0) throw new NotFoundError("course");
+}
+
+/** One of the user's courses as the UI shows it (what an add or edit returns to the planner). */
+export async function loadCourse(db: Db, userId: string, courseId: string): Promise<CatalogCourse> {
+  const row = await db.course.findFirst({
+    relationLoadStrategy: "join",
+    where: { id: courseId, ownerId: userId },
+    include: courseInclude,
+  });
+  if (!row) throw new NotFoundError("course");
+  return coursesFromDb([row])[0];
 }

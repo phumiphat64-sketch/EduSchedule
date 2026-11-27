@@ -5,7 +5,7 @@
  */
 import type { DayOfWeek, LabPairing, Selection } from "@/lib/schedule";
 import type { CatalogCourse, CatalogSection, Workspace } from "@/lib/workspace";
-import { DEMO_PERIODS } from "@/server/demo";
+import { DEMO_PERIODS } from "@/lib/demo";
 
 const m = (dayOfWeek: DayOfWeek, start: string, end: string, room: string | null = "อาคาร 81-405") => {
   const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));

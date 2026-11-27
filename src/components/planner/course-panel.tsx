@@ -2,6 +2,7 @@
 
 import { ChevronDown, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useId, useMemo, useState } from "react";
+import { SAMPLE_PLAN_TH } from "@/lib/i18n/th/forms";
 import { SECTION_KIND_TH, SELECTION_MESSAGES_TH, TERMS_TH } from "@/lib/i18n/th/schedule";
 import { allowedLabs, type PlanCheck, type Selection } from "@/lib/schedule";
 import { optionClashes, type ClashCount } from "@/lib/plan-edit";
@@ -32,6 +33,10 @@ type Props = {
   onDeleteCourse: (courseId: string) => void;
   onPreview: (selection: Selection | null) => void;
   onAddCourse: () => void;
+  /** The in-browser แผนตัวอย่าง: picks work, but its catalog can't be added to, edited or deleted. */
+  sample?: boolean;
+  /** Courses whose add or edit is still being saved: shown at once, but locked until the server answers. */
+  pendingIds?: ReadonlySet<string>;
 };
 
 const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, "");
@@ -120,15 +125,19 @@ export function CoursePanel(props: Props) {
             ))}
           </ul>
         )}
-        <div className="p-4">
-          <button
-            type="button"
-            onClick={props.onAddCourse}
-            className="press flex min-h-11 w-full items-center justify-center gap-2 rounded-[4px] border border-dashed border-navy/60 text-navy hover:bg-navy-soft"
-          >
-            <Plus className="size-4" aria-hidden /> เพิ่มวิชาเอง
-          </button>
-        </div>
+        {props.sample ? (
+          <p className="p-4 text-sm text-ink-soft">{SAMPLE_PLAN_TH.note}</p>
+        ) : (
+          <div className="p-4">
+            <button
+              type="button"
+              onClick={props.onAddCourse}
+              className="press flex min-h-11 w-full items-center justify-center gap-2 rounded-[4px] border border-dashed border-navy/60 text-navy hover:bg-navy-soft"
+            >
+              <Plus className="size-4" aria-hidden /> เพิ่มวิชาเอง
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -156,8 +165,13 @@ function CourseRow({
   onEditCourse,
   onDeleteCourse,
   onPreview,
+  sample,
+  pendingIds,
 }: Props & { course: CatalogCourse; current: Selection | null; expanded: boolean; onToggle: () => void }) {
   const panelId = useId();
+  const saving = pendingIds?.has(c.id) ?? false;
+  // While saving, the course may carry temporary section ids: picking one would save an unknown id.
+  const pick = saving ? () => {} : onPick;
   const paired = c.labPairing !== "NONE";
   const paper = paperOf(c.id);
   const issues = [
@@ -192,6 +206,7 @@ function CourseRow({
           <span className={cn("block [overflow-wrap:anywhere]", !expanded && "line-clamp-3")} title={c.nameTh}>
             <span className="tabular font-bold">{c.code}</span> {c.nameTh}
           </span>
+          {saving && <span className="mt-0.5 block text-sm text-ink-soft" role="status">กำลังบันทึก…</span>}
           {summary && (
             <span className={cn("mt-0.5 block text-sm", main ? "text-navy" : "text-amber")}>{summary}</span>
           )}
@@ -223,7 +238,8 @@ function CourseRow({
                 chosenId={current?.mainSectionId ?? null}
                 paired
                 optionFor={(s) => ({ courseId: c.id, mainSectionId: s.id, labSectionId: null })}
-                {...{ courses, selections, onPick, onPreview }}
+                disabled={saving}
+                {...{ courses, selections, onPick: pick, onPreview }}
               />
               {current?.mainSectionId && (
                 <OptionGroup
@@ -233,7 +249,8 @@ function CourseRow({
                   chosenId={current.labSectionId}
                   paired
                   optionFor={(s) => ({ courseId: c.id, mainSectionId: current.mainSectionId, labSectionId: s.id })}
-                  {...{ courses, selections, onPick, onPreview }}
+                  disabled={saving}
+                  {...{ courses, selections, onPick: pick, onPreview }}
                 />
               )}
             </>
@@ -244,7 +261,8 @@ function CourseRow({
               chosenId={current?.mainSectionId ?? null}
               paired={false}
               optionFor={(s) => ({ courseId: c.id, mainSectionId: s.id, labSectionId: null })}
-              {...{ courses, selections, onPick, onPreview }}
+              disabled={saving}
+              {...{ courses, selections, onPick: pick, onPreview }}
             />
           )}
 
@@ -268,15 +286,20 @@ function CourseRow({
                 นำออกจากแผน
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => onEditCourse(c.id)}
-              className="press flex min-h-10 items-center gap-1.5 rounded-[4px] border border-input bg-sheet px-3 text-sm hover:border-navy"
-            >
-              <Pencil className="size-4" aria-hidden />
-              แก้ไขวิชานี้
-            </button>
-            <DeleteCourseButton onConfirm={() => onDeleteCourse(c.id)} />
+            {!sample && (
+              <>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => onEditCourse(c.id)}
+                  className="press flex min-h-10 items-center gap-1.5 rounded-[4px] border border-input bg-sheet px-3 text-sm hover:border-navy disabled:opacity-50"
+                >
+                  <Pencil className="size-4" aria-hidden />
+                  แก้ไขวิชานี้
+                </button>
+                <DeleteCourseButton disabled={saving} onConfirm={() => onDeleteCourse(c.id)} />
+              </>
+            )}
           </div>
         </div>
       )}
@@ -300,7 +323,9 @@ function OptionGroup({
   selections,
   onPick,
   onPreview,
+  disabled = false,
 }: {
+  disabled?: boolean;
   legend: string;
   hint?: string;
   sections: CatalogSection[];
@@ -327,6 +352,7 @@ function OptionGroup({
               key={s.id}
               className={cn(
                 "flex min-h-11 cursor-pointer items-start gap-2.5 rounded-[4px] border px-2.5 py-2 text-sm",
+                disabled && "cursor-wait opacity-60",
                 chosenId === s.id ? "border-navy bg-navy-soft" : "border-rule bg-paper hover:border-navy/50",
               )}
               onMouseEnter={() => onPreview(option)}
@@ -337,6 +363,7 @@ function OptionGroup({
                 type="radio"
                 name={name}
                 checked={chosenId === s.id}
+                disabled={disabled}
                 onChange={() => onPick(option)}
                 className="mt-1 size-4 accent-navy"
               />
@@ -362,15 +389,16 @@ function OptionGroup({
 }
 
 /** Destructive and isolated: the first press arms it, the second deletes. */
-function DeleteCourseButton({ onConfirm }: { onConfirm: () => void }) {
+function DeleteCourseButton({ onConfirm, disabled = false }: { onConfirm: () => void; disabled?: boolean }) {
   const [armed, setArmed] = useState(false);
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={() => (armed ? onConfirm() : setArmed(true))}
       onBlur={() => setArmed(false)}
       className={cn(
-        "press ml-auto flex min-h-10 items-center gap-1.5 rounded-[4px] px-3 text-sm",
+        "press ml-auto flex min-h-10 items-center gap-1.5 rounded-[4px] px-3 text-sm disabled:opacity-50",
         armed ? "bg-ink font-semibold text-white" : "text-ink-soft underline-offset-4 hover:bg-secondary hover:text-ink",
       )}
     >

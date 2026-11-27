@@ -3,10 +3,6 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Planner } from "@/components/planner/planner";
 import { PlannerSkeleton } from "@/components/planner/planner-skeleton";
-import { getPrisma } from "@/lib/db";
-import { ensureDemoWorkspace } from "@/server/demo";
-import { requireGuestId } from "@/server/session";
-import { loadWorkspace } from "@/server/workspace";
 import { emptyWorkspace, oneWorkspace, worstWorkspace } from "./fixtures";
 
 /** Dev-only stress harness (break-ui): the same Planner fed demo, worst-case, one or empty data. */
@@ -34,12 +30,8 @@ async function Harness({ searchParams }: { searchParams: PageProps<"/dev/break-u
   if (state === "worst") workspace = worstWorkspace();
   else if (state === "one") workspace = oneWorkspace();
   else if (state === "empty") workspace = emptyWorkspace();
-  else {
-    const db = getPrisma();
-    const userId = await requireGuestId();
-    await ensureDemoWorkspace(db, userId);
-    workspace = (await loadWorkspace(db, userId))!;
-  }
+  // "demo": a new visitor, i.e. the in-browser แผนตัวอย่าง and an empty แผน A (no database).
+  else workspace = null;
   return (
     <>
       <Planner key={state} workspace={workspace} />

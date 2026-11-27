@@ -13,6 +13,10 @@ type Props = {
   plans: PlanSummary[];
   activeId: string;
   busy: boolean;
+  /** The active tab is the in-browser แผนตัวอย่าง: nothing to rename, delete, copy or share. */
+  sampleActive: boolean;
+  /** Whether the active plan may be deleted (the student always keeps at least one plan). */
+  canDelete: boolean;
   onSelect: (planId: string) => void;
   onCreate: () => void;
   onDuplicate: () => void;
@@ -81,32 +85,34 @@ export function PlanRail(props: Props) {
         </button>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            className="flex size-10 items-center justify-center rounded-[4px] hover:bg-white/10"
-            aria-label={`ตัวเลือกของ${active.name}`}
+      {!props.sampleActive && (
+        <div className="flex shrink-0 items-center gap-1.5">
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className="flex size-10 items-center justify-center rounded-[4px] hover:bg-white/10"
+              aria-label={`ตัวเลือกของ${active.name}`}
+            >
+              <MoreHorizontal className="size-5" aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-48">
+              <DropdownMenuItem onClick={() => setDialog("rename")}>เปลี่ยนชื่อแผน</DropdownMenuItem>
+              <DropdownMenuItem onClick={props.onDuplicate}>ทำสำเนาเป็นแผนใหม่</DropdownMenuItem>
+              <DropdownMenuSeparator className="my-2" />
+              <DropdownMenuItem onClick={() => setDialog("delete")} disabled={!props.canDelete}>
+                ลบแผนนี้…
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <button
+            type="button"
+            onClick={() => setDialog("share")}
+            className="press flex h-10 items-center gap-2 rounded-[4px] bg-white px-3 font-semibold text-navy hover:bg-navy-soft"
           >
-            <MoreHorizontal className="size-5" aria-hidden />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-48">
-            <DropdownMenuItem onClick={() => setDialog("rename")}>เปลี่ยนชื่อแผน</DropdownMenuItem>
-            <DropdownMenuItem onClick={props.onDuplicate}>ทำสำเนาเป็นแผนใหม่</DropdownMenuItem>
-            <DropdownMenuSeparator className="my-2" />
-            <DropdownMenuItem onClick={() => setDialog("delete")} disabled={plans.length <= 1}>
-              ลบแผนนี้…
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <button
-          type="button"
-          onClick={() => setDialog("share")}
-          className="press flex h-10 items-center gap-2 rounded-[4px] bg-white px-3 font-semibold text-navy hover:bg-navy-soft"
-        >
-          <Share2 className="size-4" aria-hidden />
-          <span className="max-sm:sr-only">แชร์ลิงก์</span>
-        </button>
-      </div>
+            <Share2 className="size-4" aria-hidden />
+            <span className="max-sm:sr-only">แชร์ลิงก์</span>
+          </button>
+        </div>
+      )}
 
       <RenameDialog open={dialog === "rename"} name={active.name} onClose={() => setDialog(null)} onRename={props.onRename} />
       <DeleteDialog open={dialog === "delete"} name={active.name} onClose={() => setDialog(null)} onDelete={props.onDelete} />

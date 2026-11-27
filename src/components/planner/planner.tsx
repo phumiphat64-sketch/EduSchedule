@@ -11,16 +11,34 @@ import {
   renamePlanAction,
   savePlanAction,
   sharePlanAction,
+  startWorkspaceAction,
   unsharePlanAction,
   updateCourseAction,
 } from "@/app/actions";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
-import { ACTION_ERRORS_TH, type ActionErrorCode } from "@/lib/i18n/th/forms";
+import { validateCourseInput, type CourseInput } from "@/lib/course-input";
+import { DEMO_CATALOG, DEMO_PERIODS, DEMO_PLAN, DEMO_PLAN_ID, DEMO_TERM, DEMO_UNIVERSITY } from "@/lib/demo";
+import { ACTION_ERRORS_TH, ROLLBACK_TH, type ActionErrorCode } from "@/lib/i18n/th/forms";
 import { DAY_SHORT_TH } from "@/lib/i18n/th/schedule";
 import { checkPlan, type DayOfWeek, type Selection } from "@/lib/schedule";
 import { removeCourse, setSelection } from "@/lib/plan-edit";
+import {
+  addCourseChange,
+  adoptWorkspace,
+  deleteCourseChange,
+  DRAFT_PLAN_ID,
+  editCourseChange,
+  initialData,
+  initialTab,
+  keepKnownSections,
+  optimisticCourse,
+  putCourse,
+  runOptimistic,
+  setEntries,
+  type PlannerData,
+} from "@/lib/planner-state";
 import { buildTimetable, chosenSections, creditTotal, examRows, paperFor } from "@/lib/timetable";
-import type { Workspace } from "@/lib/workspace";
+import type { CatalogCourse, Workspace } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 import { AddCourseDialog, type CreateCourseResult } from "./add-course-dialog";
 import { CoursePanel } from "./course-panel";
@@ -32,21 +50,59 @@ import { TimetableGrid, type PreviewBlock } from "./timetable-grid";
 const LIMIT_KEY = "eduschedule:creditLimit";
 const message = (code: string) => ACTION_ERRORS_TH[code as ActionErrorCode] ?? ACTION_ERRORS_TH.NETWORK;
 
-export function Planner({ workspace }: { workspace: Workspace }) {
-  const { courses, plans, term, university, periods } = workspace;
-  const [activeId, setActiveId] = useState(plans[0].id);
-  const active = plans.find((p) => p.id === activeId) ?? plans[0];
-  const [edits, setEdits] = useState<Record<string, Selection[]>>({});
-  const selections = edits[active.id] ?? active.entries;
+/** The add/edit course dialog: `session` remounts it fresh; `prefill`/`error` reopen it after a failed save. */
+type CourseDialog = { session: number; courseId?: string; prefill?: CatalogCourse; error?: string };
+
+type WorkspaceIds = { termId: string; planId: string };
+
+/**
+ * The planner. `workspace` is null for a new visitor: they see the in-browser แผนตัวอย่าง and an
+ * empty แผน A, and their workspace is created in the database on their first save.
+ *
+ * The student's workspace is held here and every change shows at once (optimistic): course
+ * add/edit/delete update the list and the grid before the server answers, and roll back with a Thai
+ * message if it fails. Switching plans never waits for the network.
+ */
+export function Planner({ workspace }: { workspace: Workspace | null }) {
+  const university = workspace?.university ?? DEMO_UNIVERSITY;
+  const termLabel = workspace?.term.label ?? DEMO_TERM.label;
+  const periods = workspace?.periods ?? DEMO_PERIODS;
+
+  // `dataRef` always holds the newest state, so async callbacks and rollbacks never act on a stale copy.
+  const [data, setData] = useState<PlannerData>(() => initialData(workspace));
+  const dataRef = useRef(data);
+  const update = useCallback((f: (d: PlannerData) => PlannerData) => {
+    const next = f(dataRef.current);
+    dataRef.current = next;
+    setData(next);
+    return next;
+  }, []);
+
+  // แผนตัวอย่าง: static catalog, picks kept in memory only.
+  const [sampleEntries, setSampleEntries] = useState<Selection[]>(DEMO_PLAN.entries);
+  const tabs = useMemo(() => [{ ...DEMO_PLAN, entries: sampleEntries }, ...data.plans], [sampleEntries, data.plans]);
+  const [activeId, setActiveId] = useState(() => initialTab(data));
+  const active = tabs.find((p) => p.id === activeId) ?? tabs[0];
+  const sample = active.id === DEMO_PLAN_ID;
+  const courses = sample ? DEMO_CATALOG : data.courses;
+  const selections = active.entries;
+
   const [save, setSave] = useState<SaveState>("idle");
   const [preview, setPreview] = useState<Selection | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
-  // The course being edited; `session` gives each opening a fresh form (the dialog's key).
-  const [editing, setEditing] = useState<{ id: string; session: number } | null>(null);
-  const editSession = useRef(0);
-  const editingCourse = editing ? courses.find((c) => c.id === editing.id) : undefined;
+  const [courseDialog, setCourseDialog] = useState<CourseDialog | null>(null);
+  const dialogSession = useRef(0);
+  const editingCourse = courseDialog?.courseId ? data.courses.find((c) => c.id === courseDialog.courseId) : undefined;
+  // Courses shown before the server confirmed them: locked (they may carry temporary ids).
+  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const setPending = (id: string, on: boolean) =>
+    setPendingIds((all) => {
+      const next = new Set(all);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   const [view, setView] = useState<"day" | "week">("day");
   const [day, setDay] = useState<DayOfWeek>(1);
   const [limit, setLimit] = useState(22);
@@ -92,10 +148,12 @@ export function Planner({ workspace }: { workspace: Workspace }) {
   const shown = preview ? check.selections.filter((s) => s.courseId !== preview.courseId) : check.selections;
   // Every plan is drawn on the same grid: days and hours come from all plans plus any preview.
   const scale = useMemo(() => {
-    const meetings = plans.flatMap((p) => chosenSections(courses, edits[p.id] ?? p.entries)).flatMap(({ section }) => section.meetings);
+    const meetings = tabs
+      .flatMap((p) => chosenSections(p.id === DEMO_PLAN_ID ? DEMO_CATALOG : data.courses, p.entries))
+      .flatMap(({ section }) => section.meetings);
     const ranges = [...meetings, ...previewBlocks];
     return { days: ranges.map((m) => m.dayOfWeek), ranges };
-  }, [plans, edits, courses, previewBlocks]);
+  }, [tabs, data.courses, previewBlocks]);
   const timetable = useMemo(
     () => buildTimetable(courses, shown, check.classConflicts.filter((c) => !preview || (c.a.courseId !== preview.courseId && c.b.courseId !== preview.courseId)), scale),
     [courses, shown, check.classConflicts, preview, scale],
@@ -149,9 +207,110 @@ export function Planner({ workspace }: { workspace: Workspace }) {
       }
     });
 
+  /** The workspace exists in the database now: take its ids (the draft แผน A becomes real). */
+  const adopt = useCallback(
+    (ids: WorkspaceIds) => {
+      update((d) => adoptWorkspace(d, ids));
+      setActiveId((id) => (id === DRAFT_PLAN_ID ? ids.planId : id));
+    },
+    [update],
+  );
+  // Creates the student's workspace on first need, once even if several actions ask at the same time.
+  const ensuring = useRef<Promise<WorkspaceIds> | null>(null);
+  const ensureIds = useCallback((): Promise<WorkspaceIds> => {
+    const d = dataRef.current;
+    if (d.termId && !d.plans.some((p) => p.id === DRAFT_PLAN_ID)) return Promise.resolve({ termId: d.termId, planId: d.plans[0].id });
+    ensuring.current ??= startWorkspaceAction()
+      .then((r) => {
+        if (!r.ok) throw new Error(r.error);
+        adopt(r.value);
+        return r.value;
+      })
+      .finally(() => {
+        ensuring.current = null;
+      });
+    return ensuring.current;
+  }, [adopt]);
+  const realPlanId = async (planId: string) => (planId === DRAFT_PLAN_ID ? (await ensureIds()).planId : planId);
+
   const edit = (next: Selection[]) => {
-    setEdits((all) => ({ ...all, [active.id]: next }));
-    persist(active.id, next);
+    if (sample) {
+      setSampleEntries(next);
+      return;
+    }
+    const planId = active.id;
+    update((d) => setEntries(d, planId, next));
+    if (planId !== DRAFT_PLAN_ID) persist(planId, next);
+    else
+      ensureIds().then(
+        (ids) => persist(ids.planId, dataRef.current.plans.find((p) => p.id === ids.planId)?.entries ?? next),
+        () => setNotice(ACTION_ERRORS_TH.NETWORK),
+      );
+  };
+
+  /** Deleting a course: gone from the list and the grid at once; put back with a message if the server refuses. */
+  const deleteCourse = (courseId: string) => {
+    const course = dataRef.current.courses.find((c) => c.id === courseId);
+    if (!course) return;
+    const change = deleteCourseChange(dataRef.current, courseId);
+    // Saves still waiting to go out must not name the course: the server would refuse them.
+    for (const [planId, next] of queued.current) queued.current.set(planId, removeCourse(next, courseId));
+    void runOptimistic({
+      update,
+      change,
+      request: async () => {
+        const r = await deleteCourseAction(courseId);
+        // Already gone (deleted in another tab): that is what the student wanted.
+        return !r.ok && r.error === "NOT_FOUND" ? ({ ok: true, value: null } as const) : r;
+      },
+      onFail: (r) => {
+        setNotice(ROLLBACK_TH.deleteCourse(course.code, r && !r.ok ? message(r.error) : ACTION_ERRORS_TH.NETWORK));
+        // A save sent meanwhile may have dropped this course's picks on the server: save the restored ones.
+        for (const planId of change.planIds) {
+          const plan = dataRef.current.plans.find((p) => p.id === planId);
+          if (plan) persist(planId, plan.entries);
+        }
+      },
+    });
+  };
+
+  /**
+   * Adding or editing a course: checked here first (field errors keep the dialog open), then shown at
+   * once while the server saves it. If the save fails, the change is undone and the dialog reopens
+   * with what the student typed.
+   */
+  const saveCourse = async (input: CourseInput, editingId?: string): Promise<CreateCourseResult> => {
+    const valid = validateCourseInput(input, periods);
+    if (!valid.ok) return { ok: false, message: ACTION_ERRORS_TH.INVALID_COURSE, fieldErrors: valid.error };
+    const d = dataRef.current;
+    if (d.courses.some((c) => c.code === valid.value.code && c.id !== editingId)) {
+      return { ok: false, message: ACTION_ERRORS_TH.INVALID_COURSE, fieldErrors: [{ path: "code", code: "DUPLICATE_CODE" }] };
+    }
+    const before = editingId ? d.courses.find((c) => c.id === editingId) : undefined;
+    const shown = optimisticCourse(valid.value, before);
+    const change = before ? editCourseChange(d, shown) : addCourseChange(shown);
+    // A section the edit removes is unchosen everywhere, including saves still waiting to go out.
+    if (before) for (const [planId, next] of queued.current) queued.current.set(planId, keepKnownSections(next, shown));
+    setPending(shown.id, true);
+    void runOptimistic({
+      update,
+      change,
+      request: () => (before ? updateCourseAction(before.id, input) : createCourseAction(dataRef.current.termId, input)),
+      onFail: (r) => {
+        const reason = r && !r.ok ? message(r.error) : ACTION_ERRORS_TH.NETWORK;
+        // Reopen after the dialog has finished closing from the optimistic success.
+        setTimeout(() =>
+          setCourseDialog({ session: ++dialogSession.current, courseId: before?.id, prefill: shown, error: ROLLBACK_TH.saveCourse(shown.code, reason) }),
+        );
+      },
+    }).then((r) => {
+      setPending(shown.id, false);
+      if (!r?.ok) return;
+      if (r.value.workspace) adopt(r.value.workspace);
+      // The saved course replaces the shown one (new sections get their real ids).
+      update((s) => putCourse(s, r.value.course, shown.id));
+    });
+    return { ok: true };
   };
 
   const focusCourse = (courseId: string) => {
@@ -166,7 +325,7 @@ export function Planner({ workspace }: { workspace: Workspace }) {
   const swipeEl = useRef<HTMLDivElement>(null);
   const onPointerDown = (e: React.PointerEvent) => {
     swiped.current = false;
-    if (e.pointerType !== "touch" || plans.length < 2 || swipe.current) return;
+    if (e.pointerType !== "touch" || tabs.length < 2 || swipe.current) return;
     swipe.current = { x: e.clientX, t: e.timeStamp, id: e.pointerId };
   };
   const onPointerMove = (e: React.PointerEvent) => {
@@ -188,8 +347,8 @@ export function Planner({ workspace }: { workspace: Workspace }) {
     el.style.transition = "transform 220ms var(--ease-out)";
     el.style.transform = "translateX(0)";
     if (Math.abs(dx) > el.offsetWidth * 0.3 || (Math.abs(dx) > 30 && velocity > 0.5)) {
-      const i = plans.findIndex((p) => p.id === active.id);
-      const next = plans[(i + (dx < 0 ? 1 : -1) + plans.length) % plans.length];
+      const i = tabs.findIndex((p) => p.id === active.id);
+      const next = tabs[(i + (dx < 0 ? 1 : -1) + tabs.length) % tabs.length];
       setActiveId(next.id);
     }
   };
@@ -209,16 +368,12 @@ export function Planner({ workspace }: { workspace: Workspace }) {
       onExpand={setExpandedId}
       onPick={(s) => edit(setSelection(selections, s))}
       onRemove={(id) => edit(removeCourse(selections, id))}
-      onEditCourse={(id) => setEditing({ id, session: ++editSession.current })}
+      onEditCourse={(id) => setCourseDialog({ session: ++dialogSession.current, courseId: id })}
       onPreview={setPreview}
-      onDeleteCourse={(id) =>
-        run(async () => {
-          const r = await deleteCourseAction(id);
-          if (!r.ok) setNotice(message(r.error));
-          else setEdits({});
-        })
-      }
-      onAddCourse={() => setAddOpen(true)}
+      onDeleteCourse={deleteCourse}
+      onAddCourse={() => setCourseDialog({ session: ++dialogSession.current })}
+      sample={sample}
+      pendingIds={pendingIds}
     />
   );
 
@@ -226,44 +381,75 @@ export function Planner({ workspace }: { workspace: Workspace }) {
     <div className="flex h-dvh flex-col overflow-clip">
       <PlanRail
         universityShort={university.shortName ?? university.name}
-        termLabel={term.label}
-        plans={plans}
+        termLabel={termLabel}
+        plans={tabs}
         activeId={active.id}
         busy={busy}
+        sampleActive={sample}
+        canDelete={!sample && data.plans.length > 1}
         onSelect={(id) => {
           setActiveId(id);
           setPreview(null);
         }}
         onCreate={() =>
           run(async () => {
-            const r = await createPlanAction(term.id);
-            if (r.ok) setActiveId(r.value.id);
-            else setNotice(message(r.error));
+            const termId = dataRef.current.termId ?? (await ensureIds()).termId;
+            const r = await createPlanAction(termId);
+            if (!r.ok) return setNotice(message(r.error));
+            update((d) => ({ ...d, plans: [...d.plans, r.value] }));
+            setActiveId(r.value.id);
           })
         }
         onDuplicate={() =>
           run(async () => {
-            const r = await duplicatePlanAction(active.id);
-            if (r.ok) setActiveId(r.value.id);
-            else setNotice(message(r.error));
+            const r = await duplicatePlanAction(await realPlanId(active.id));
+            if (!r.ok) return setNotice(message(r.error));
+            update((d) => ({ ...d, plans: [...d.plans, r.value] }));
+            setActiveId(r.value.id);
           })
         }
         onRename={async (name) => {
-          const r = await renamePlanAction(active.id, name);
-          return r.ok ? null : message(r.error);
+          try {
+            const r = await renamePlanAction(await realPlanId(active.id), name);
+            if (!r.ok) return message(r.error);
+            update((d) => ({ ...d, plans: d.plans.map((p) => (p.id === r.value.id ? { ...p, name: r.value.name } : p)) }));
+            return null;
+          } catch {
+            return ACTION_ERRORS_TH.NETWORK;
+          }
         }}
         onDelete={async () => {
-          const r = await deletePlanAction(active.id);
-          if (!r.ok) return message(r.error);
-          setActiveId(plans.find((p) => p.id !== active.id)!.id);
-          return null;
+          try {
+            const planId = active.id;
+            const r = await deletePlanAction(planId);
+            if (!r.ok) return message(r.error);
+            const next = update((d) => ({ ...d, plans: d.plans.filter((p) => p.id !== planId) }));
+            setActiveId(next.plans[0].id);
+            return null;
+          } catch {
+            return ACTION_ERRORS_TH.NETWORK;
+          }
         }}
         onShare={async () => {
-          const r = await sharePlanAction(active.id);
-          return r.ok ? null : message(r.error);
+          try {
+            const planId = await realPlanId(active.id);
+            const r = await sharePlanAction(planId);
+            if (!r.ok) return message(r.error);
+            update((d) => ({ ...d, plans: d.plans.map((p) => (p.id === planId ? { ...p, shareToken: r.value } : p)) }));
+            return null;
+          } catch {
+            return ACTION_ERRORS_TH.NETWORK;
+          }
         }}
         onUnshare={async () => {
-          await unsharePlanAction(active.id);
+          try {
+            const planId = active.id;
+            const r = await unsharePlanAction(planId);
+            if (!r.ok) return setNotice(message(r.error));
+            update((d) => ({ ...d, plans: d.plans.map((p) => (p.id === planId ? { ...p, shareToken: null } : p)) }));
+          } catch {
+            setNotice(ACTION_ERRORS_TH.NETWORK);
+          }
         }}
       />
 
@@ -308,7 +494,7 @@ export function Planner({ workspace }: { workspace: Workspace }) {
               />
               <div className="ml-auto flex flex-none flex-wrap items-center justify-end gap-x-4 gap-y-1 max-lg:hidden">
                 <ClashCounts check={check} entries={selections.length} />
-                <SaveIndicator state={save} onRetry={() => persist(active.id, selections)} />
+                {sample ? <span className="text-sm text-ink-soft">ตัวอย่าง ไม่บันทึก</span> : <SaveIndicator state={save} onRetry={() => persist(active.id, selections)} />}
               </div>
             </div>
 
@@ -360,7 +546,7 @@ export function Planner({ workspace }: { workspace: Workspace }) {
                   day={day}
                   onBlockClick={focusCourse}
                   codeOf={codeOf}
-                  caption={`ตารางเรียน ${active.name} ${term.label}`}
+                  caption={`ตารางเรียน ${active.name} ${termLabel}`}
                 />
               </div>
             </div>
@@ -386,7 +572,7 @@ export function Planner({ workspace }: { workspace: Workspace }) {
       <div className="flex items-center gap-3 border-t border-rule-strong bg-sheet px-4 pt-2.5 [padding-bottom:max(0.625rem,env(safe-area-inset-bottom))] lg:hidden">
         <div className="min-w-0 flex-1 text-sm">
           <ClashCounts check={check} entries={selections.length} compact />
-          <SaveIndicator state={save} onRetry={() => persist(active.id, selections)} />
+          {sample ? <span className="text-sm text-ink-soft">ตัวอย่าง ไม่บันทึก</span> : <SaveIndicator state={save} onRetry={() => persist(active.id, selections)} />}
         </div>
         <button
           type="button"
@@ -406,40 +592,16 @@ export function Planner({ workspace }: { workspace: Workspace }) {
         </DrawerContent>
       </Drawer>
 
-      <AddCourseDialog
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        periods={periods}
-        onSubmit={async (input): Promise<CreateCourseResult> => {
-          try {
-            const r = await createCourseAction(term.id, input);
-            if (r.ok) return { ok: true };
-            return { ok: false, message: message(r.error), fieldErrors: "fieldErrors" in r ? r.fieldErrors : undefined };
-          } catch {
-            return { ok: false, message: ACTION_ERRORS_TH.NETWORK };
-          }
-        }}
-      />
-
-      {editingCourse && editing && (
+      {courseDialog && (!courseDialog.courseId || editingCourse) && (
         <AddCourseDialog
-          key={editing.session}
+          key={courseDialog.session}
           open
           course={editingCourse}
-          onClose={() => setEditing(null)}
+          prefill={courseDialog.prefill}
+          initialError={courseDialog.error}
+          onClose={() => setCourseDialog(null)}
           periods={periods}
-          onSubmit={async (input): Promise<CreateCourseResult> => {
-            try {
-              const r = await updateCourseAction(editingCourse.id, input);
-              if (!r.ok) return { ok: false, message: message(r.error), fieldErrors: "fieldErrors" in r ? r.fieldErrors : undefined };
-              // The refreshed workspace carries the edited course; checkPlan and the grid re-run on it.
-              // Like deleting a course, drop unsaved plan edits that may name a removed section.
-              setEdits({});
-              return { ok: true };
-            } catch {
-              return { ok: false, message: ACTION_ERRORS_TH.NETWORK };
-            }
-          }}
+          onSubmit={(input) => saveCourse(input, editingCourse?.id)}
         />
       )}
     </div>

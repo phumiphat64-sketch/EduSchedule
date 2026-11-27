@@ -1,11 +1,11 @@
-import { Suspense } from "react";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
+import { Suspense } from "react";
 import { Planner } from "@/components/planner/planner";
 import { PlannerSkeleton } from "@/components/planner/planner-skeleton";
 import { getPrisma } from "@/lib/db";
-import { ensureDemoWorkspace } from "@/server/demo";
-import { requireGuestId } from "@/server/session";
-import { loadWorkspace } from "@/server/workspace";
+import { GUEST_COOKIE } from "@/server/session-cookie";
+import { loadWorkspaceForToken } from "@/server/workspace";
 
 export default function PlannerPage() {
   return (
@@ -15,15 +15,13 @@ export default function PlannerPage() {
   );
 }
 
+/**
+ * One read-only query, never a write: a new visitor gets `null` (the planner then shows the
+ * in-browser แผนตัวอย่าง and an empty แผน A), and their workspace is created on their first save.
+ */
 async function PlannerLoader() {
   await connection();
-  const userId = await requireGuestId();
-  const db = getPrisma();
-  let workspace = await loadWorkspace(db, userId);
-  if (!workspace) {
-    // First visit: give the guest the fictional sample catalog so they can plan straight away.
-    await ensureDemoWorkspace(db, userId);
-    workspace = await loadWorkspace(db, userId);
-  }
-  return <Planner workspace={workspace!} />;
+  const token = (await cookies()).get(GUEST_COOKIE)?.value ?? null;
+  const workspace = await loadWorkspaceForToken(getPrisma(), token);
+  return <Planner workspace={workspace} />;
 }

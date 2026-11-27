@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { ACTION_ERRORS_TH, COURSE_INPUT_ERRORS_TH } from "@/lib/i18n/th/forms";
 import { DAY_NAMES_TH, EXAM_KIND_TH, TERMS_TH } from "@/lib/i18n/th/schedule";
 import type { LabPairing, Period, SectionKind } from "@/lib/schedule";
-import type { CourseInput } from "@/server/course-input";
+import type { CourseInput } from "@/lib/course-input";
 import type { CatalogCourse } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 import { timeRange } from "./format";
@@ -75,7 +75,8 @@ export type CreateCourseResult = { ok: true } | { ok: false; message: string; fi
 
 /**
  * Add a course (เพิ่มวิชาเอง), or with `course` edit one (แก้ไขวิชา): the form starts filled with
- * its current data. The parent remounts it (a new `key`) for each course it opens.
+ * its current data, or with `prefill` (what the student typed before a save that failed, shown with
+ * `initialError`). The parent remounts it (a new `key`) for each opening.
  */
 export function AddCourseDialog({
   open,
@@ -83,22 +84,27 @@ export function AddCourseDialog({
   periods,
   onSubmit,
   course,
+  prefill,
+  initialError,
 }: {
   open: boolean;
   onClose: () => void;
   periods: Period[];
   onSubmit: (input: CourseInput) => Promise<CreateCourseResult>;
   course?: CatalogCourse;
+  prefill?: CatalogCourse;
+  initialError?: string;
 }) {
   const editing = course !== undefined;
-  const [code, setCode] = useState(course?.code ?? "");
-  const [nameTh, setNameTh] = useState(course?.nameTh ?? "");
-  const [nameEn, setNameEn] = useState(course?.nameEn ?? "");
-  const [credits, setCredits] = useState(course ? String(course.credits) : "3");
-  const [pairing, setPairing] = useState<LabPairing>(course?.labPairing ?? "NONE");
-  const [sections, setSections] = useState<SectionDraft[]>(() => (course ? draftsOf(course) : [section("LECTURE", "1")]));
+  const start = prefill ?? course;
+  const [code, setCode] = useState(start?.code ?? "");
+  const [nameTh, setNameTh] = useState(start?.nameTh ?? "");
+  const [nameEn, setNameEn] = useState(start?.nameEn ?? "");
+  const [credits, setCredits] = useState(start ? String(start.credits) : "3");
+  const [pairing, setPairing] = useState<LabPairing>(start?.labPairing ?? "NONE");
+  const [sections, setSections] = useState<SectionDraft[]>(() => (start ? draftsOf(start) : [section("LECTURE", "1")]));
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(initialError ?? null);
   const [pending, setPending] = useState(false);
 
   const reset = () => {
@@ -114,7 +120,7 @@ export function AddCourseDialog({
     nameTh,
     nameEn: nameEn || null,
     credits: Number(credits),
-    creditNote: course?.creditNote ?? null,
+    creditNote: start?.creditNote ?? null,
     labPairing: pairing,
     sections: sections.map((s) => ({
       kind: pairing === "NONE" ? "LECTURE" : s.kind,
@@ -144,6 +150,10 @@ export function AddCourseDialog({
               : "พิมพ์ข้อมูลจากระบบลงทะเบียนของมหาวิทยาลัย เวลาเรียนพิมพ์ได้ทั้ง “09.00-12.00 น.” และ “09.00 ถึง 12.00” หรือเลือกเป็นคาบ"}
           </DialogDescription>
         </DialogHeader>
+        {/* Reopened after a save that failed: say why first, where it is seen. */}
+        {formError && formError === initialError && (
+          <p className="border border-stamp/30 bg-stamp-soft px-3 py-2 text-sm font-semibold text-stamp" role="alert">{formError}</p>
+        )}
 
         <form
           noValidate
@@ -299,7 +309,7 @@ export function AddCourseDialog({
             </div>
           </div>
 
-          {formError && <p className="text-sm font-semibold text-stamp" role="alert">{formError}</p>}
+          {formError && formError !== initialError && <p className="text-sm font-semibold text-stamp" role="alert">{formError}</p>}
           <div className="sticky -bottom-4 z-10 -mx-4 flex justify-end gap-2 border-t border-rule bg-popover px-4 pt-3 pb-4">
             <button type="button" onClick={onClose} className="min-h-11 rounded-[4px] border border-input px-4">ยกเลิก</button>
             <button type="submit" disabled={pending} className="press min-h-11 rounded-[4px] bg-navy px-5 font-semibold text-white disabled:opacity-60">

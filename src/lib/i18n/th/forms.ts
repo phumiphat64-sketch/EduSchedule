@@ -1,4 +1,4 @@
-import type { CourseInputErrorCode } from "@/server/course-input";
+import type { CourseInputErrorCode } from "@/lib/course-input";
 
 /** Field errors for the add-course form: what is wrong and how to fix it. */
 export const COURSE_INPUT_ERRORS_TH: Record<CourseInputErrorCode | "DUPLICATE_CODE", string> = {
@@ -34,3 +34,17 @@ export const ACTION_ERRORS_TH = {
 } as const;
 
 export type ActionErrorCode = keyof typeof ACTION_ERRORS_TH;
+
+/**
+ * When a change already shown on screen could not be saved and was put back. `reason` is one of
+ * the ACTION_ERRORS_TH messages.
+ */
+export const ROLLBACK_TH = {
+  deleteCourse: (code: string, reason: string) => `ลบวิชา ${code} ไม่สำเร็จ วิชานี้กลับมาอยู่ในรายการและตารางตามเดิมแล้ว: ${reason}`,
+  saveCourse: (code: string, reason: string) => `บันทึกวิชา ${code} ไม่สำเร็จ ข้อมูลที่กรอกยังอยู่ครบ ลองกดบันทึกอีกครั้ง: ${reason}`,
+} as const;
+
+/** The sample plan lives only in this browser tab. */
+export const SAMPLE_PLAN_TH = {
+  note: "แผนตัวอย่างนี้ไว้ลองใช้งาน เปลี่ยนหมู่เรียนดูได้ แต่จะไม่ถูกบันทึก เริ่มแผนของคุณเองได้ที่แท็บแผนถัดไป",
+} as const;

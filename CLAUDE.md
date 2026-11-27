@@ -49,7 +49,9 @@ Environment notes:
   - Each course belongs to one student (`ownerId`), currently a cookie-identified guest `User`.
   - A null `ownerId` on `University` or `Course` is reserved for future shared catalogs.
   - Plans (`แผน A`, `แผน B`) belong to the user and term. Switching between them happens by route.
-- **Guest sessions:** `src/proxy.ts` gives every first visit a random httpOnly cookie (`eduschedule_guest`). The database stores only its SHA-256 hash (`User.guestTokenHash`), and the guest row is created on first use. A new guest gets the fictional demo workspace from `src/server/demo.ts`.
+- **Guest sessions:** `src/proxy.ts` gives every first visit a random httpOnly cookie (`eduschedule_guest`). The database stores only its SHA-256 hash (`User.guestTokenHash`), and the guest row is created on first use.
+- **First visit and แผนตัวอย่าง:** the page load is one read-only query (`loadWorkspaceForToken`, a single SQL query via the `relationJoins` preview feature) and never writes. A new visitor gets `workspace = null`: the planner shows แผนตัวอย่าง, built in the browser from `src/lib/demo.ts` (never stored; picks there stay in memory), and an empty draft แผน A. The workspace (university, term, periods, แผน A, **0 courses**) is created by `ensureWorkspace` on the first save. `src/server/demo.ts` writes the demo catalog for `prisma db seed` and tests only.
+- **Optimistic UI:** the planner holds the workspace in client state (`src/lib/planner-state.ts`, pure and tested). Course add/edit/delete show at once and roll back with a Thai message on failure. Server actions don't call `refresh()`; they return what changed.
 - **Data-access layer (`src/server/`):**
   - Every function takes `(db, userId, …)` and checks ownership. Another user's record throws `NotFoundError`, which looks the same as a missing one.
   - It enforces the cross-row rules above.

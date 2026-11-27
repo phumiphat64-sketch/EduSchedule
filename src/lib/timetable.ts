@@ -43,10 +43,13 @@ export function visibleDays(): DayOfWeek[] {
   return [...WEEK_DAYS];
 }
 
-/** 08:00–21:00 at least, widened to whole hours around everything drawn. */
+/**
+ * 07:00–22:00 at least (fifteen whole hour slots, the last one 21:00–22:00), widened to whole hours
+ * around everything drawn.
+ */
 export function hourRange(ranges: MinuteRange[]): { startHour: number; endHour: number } {
-  let start = 8 * 60;
-  let end = 21 * 60;
+  let start = 7 * 60;
+  let end = 22 * 60;
   for (const r of ranges) {
     start = Math.min(start, r.startMinute);
     end = Math.max(end, r.endMinute);

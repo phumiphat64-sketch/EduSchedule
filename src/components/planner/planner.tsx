@@ -17,7 +17,7 @@ import {
 } from "@/app/actions";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { validateCourseInput, type CourseInput } from "@/lib/course-input";
-import { DEMO_CATALOG, DEMO_PERIODS, DEMO_PLAN, DEMO_PLAN_ID, DEMO_TERM, DEMO_UNIVERSITY } from "@/lib/demo";
+import { DEMO_CATALOG, DEMO_PERIODS, DEMO_PLAN, DEMO_PLAN_ID, DEMO_TERM } from "@/lib/demo";
 import { ACTION_ERRORS_TH, ROLLBACK_TH, type ActionErrorCode } from "@/lib/i18n/th/forms";
 import { DAY_SHORT_TH } from "@/lib/i18n/th/schedule";
 import { checkPlan, type DayOfWeek, type Selection } from "@/lib/schedule";
@@ -64,7 +64,6 @@ type WorkspaceIds = { termId: string; planId: string };
  * message if it fails. Switching plans never waits for the network.
  */
 export function Planner({ workspace }: { workspace: Workspace | null }) {
-  const university = workspace?.university ?? DEMO_UNIVERSITY;
   const termLabel = workspace?.term.label ?? DEMO_TERM.label;
   const periods = workspace?.periods ?? DEMO_PERIODS;
 
@@ -380,8 +379,6 @@ export function Planner({ workspace }: { workspace: Workspace | null }) {
   return (
     <div className="flex h-dvh flex-col overflow-clip">
       <PlanRail
-        universityShort={university.shortName ?? university.name}
-        termLabel={termLabel}
         plans={tabs}
         activeId={active.id}
         busy={busy}

@@ -67,10 +67,6 @@ export function TimetableGrid({ timetable, paperOf, pairedOf, preview = [], view
               {String(h).padStart(2, "0")}:00
             </div>
           ))}
-          {/* The axis's closing edge (21:00 unless a later class widened it), above the bottom rule. */}
-          <div className="tabular absolute inset-x-0 bottom-0 px-1.5 pb-0.5 text-xs text-ink-soft">
-            {String(endHour).padStart(2, "0")}:00
-          </div>
         </div>
 
         {/* Day columns */}
@@ -235,10 +231,6 @@ function WideGrid({
                 {String(h).padStart(2, "0")}:00
               </div>
             ))}
-            {/* The axis's closing edge (21:00 unless a later class widened it), right-aligned to it. */}
-            <div className="tabular absolute inset-y-0 right-0 px-1.5 pt-1.5 text-xs text-ink-soft">
-              {String(endHour).padStart(2, "0")}:00
-            </div>
           </div>
   
           {days.map((d, i) => {

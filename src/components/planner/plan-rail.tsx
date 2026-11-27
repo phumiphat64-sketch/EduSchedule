@@ -8,8 +8,6 @@ import type { PlanSummary } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 
 type Props = {
-  universityShort: string;
-  termLabel: string;
   plans: PlanSummary[];
   activeId: string;
   busy: boolean;
@@ -43,11 +41,8 @@ export function PlanRail(props: Props) {
 
   return (
     <header className="flex h-14 shrink-0 items-stretch gap-3 bg-navy pr-3 text-white [padding-left:max(1rem,env(safe-area-inset-left))] lg:gap-6 lg:pr-6">
-      <div className="flex shrink-0 flex-col justify-center leading-tight">
+      <div className="flex shrink-0 items-center">
         <span className="text-[17px] font-bold">EduSchedule</span>
-        <span className="text-xs text-white/70 max-sm:hidden">
-          {props.universityShort} · {props.termLabel}
-        </span>
       </div>
 
       <div className="relative flex min-w-0 flex-1 items-end gap-1 overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label="แผนตารางเรียน">

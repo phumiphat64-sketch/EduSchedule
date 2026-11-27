@@ -20,11 +20,14 @@ describe("visibleDays", () => {
 });
 
 describe("hourRange", () => {
-  it("defaults to 08:00–21:00 and widens to whole hours around the plan", () => {
-    expect(hourRange([])).toEqual({ startHour: 8, endHour: 21 });
-    expect(hourRange([{ startMinute: 450, endMinute: 600 }])).toEqual({ startHour: 7, endHour: 21 });
-    expect(hourRange([{ startMinute: 1080, endMinute: 1230 }])).toEqual({ startHour: 8, endHour: 21 });
-    expect(hourRange([{ startMinute: 1200, endMinute: 1290 }])).toEqual({ startHour: 8, endHour: 22 });
+  it("defaults to 07:00–22:00 (21:00–22:00 is a full slot) and widens to whole hours around the plan", () => {
+    expect(hourRange([])).toEqual({ startHour: 7, endHour: 22 });
+    // Fifteen hour slots: 07:00, 08:00, …, 21:00.
+    expect(hourRange([]).endHour - hourRange([]).startHour).toBe(15);
+    expect(hourRange([{ startMinute: 450, endMinute: 600 }])).toEqual({ startHour: 7, endHour: 22 });
+    expect(hourRange([{ startMinute: 390, endMinute: 480 }])).toEqual({ startHour: 6, endHour: 22 });
+    expect(hourRange([{ startMinute: 1260, endMinute: 1320 }])).toEqual({ startHour: 7, endHour: 22 });
+    expect(hourRange([{ startMinute: 1260, endMinute: 1350 }])).toEqual({ startHour: 7, endHour: 23 });
   });
 });
 
@@ -138,13 +141,13 @@ describe("clash marks for many overlapping sections", () => {
 });
 
 describe("one grid scale for every plan", () => {
-  it("draws days and hours from a shared scale, with all seven days (Sunday first) and 08:00–21:00 as the floor", () => {
+  it("draws days and hours from a shared scale, with all seven days (Sunday first) and 07:00–22:00 as the floor", () => {
     const empty = buildTimetable([], [], [], { days: [], ranges: [] });
     expect(empty.days).toEqual([7, 1, 2, 3, 4, 5, 6]);
-    expect([empty.startHour, empty.endHour]).toEqual([8, 21]);
-    const wide = buildTimetable([], [], [], { days: [7], ranges: [{ startMinute: 450, endMinute: 1320 }] });
+    expect([empty.startHour, empty.endHour]).toEqual([7, 22]);
+    const wide = buildTimetable([], [], [], { days: [7], ranges: [{ startMinute: 390, endMinute: 1380 }] });
     expect(wide.days).toEqual([7, 1, 2, 3, 4, 5, 6]);
-    expect([wide.startHour, wide.endHour]).toEqual([7, 22]);
+    expect([wide.startHour, wide.endHour]).toEqual([6, 23]);
   });
 });
 
